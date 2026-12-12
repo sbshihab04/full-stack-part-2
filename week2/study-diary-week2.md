@@ -201,7 +201,27 @@ There are 26 test requests in `requests.http` (REST Client). They cover success,
 | 25 | Unknown route | 404 ROUTE_NOT_FOUND | 404 ✅ |
 | 26 | Broken JSON body | 400 INVALID_JSON | 400 ✅ |
 
-### Successful requests
+### Screenshots from my laptop (REST Client in VS Code)
+
+I ran the requests from `requests.http` on my own laptop with `node app.js --simple-logger`.
+
+**GET /movies → 200**, an array with the 5 starting movies:
+
+![GET /movies 200 OK](movie-api/screenshots/01-get-all-200.png)
+
+**GET /movies/1 → 200**, the correct movie:
+
+![GET /movies/1 200 OK](movie-api/screenshots/02-get-movie-1-200.png)
+
+**POST /movies → 201**, the server created the id. I sent the request twice, so this second Arrival got id 7:
+
+![POST /movies 201 Created](movie-api/screenshots/03-post-201.png)
+
+**PATCH /movies/1 with `{"year": 2011}` → 200**. Only the year changed; title and genre stayed the same:
+
+![PATCH /movies/1 200 OK](movie-api/screenshots/04-patch-200.png)
+
+### Successful requests (full test run)
 
 ```text
 POST /movies   {"title":"Arrival","year":2016,"genre":"Sci-Fi"}
@@ -217,8 +237,6 @@ HTTP/1.1 200 OK
 {"id":1,"title":"Inception: Updated Edition","year":2010,"genre":"Sci-Fi"}
 ```
 
-![PUT /movies/1 200 OK](movie-api/screenshots/04-put-200.png)
-
 **PATCH (partial update)** – only the year changed; title and genre stayed the same:
 
 ```text
@@ -227,8 +245,6 @@ HTTP/1.1 200 OK
 {"id":1,"title":"Inception: Updated Edition","year":2011,"genre":"Sci-Fi"}
 ```
 
-![PATCH /movies/1 200 OK](movie-api/screenshots/05-patch-200.png)
-
 **DELETE** – 204 and no body:
 
 ```text
@@ -236,8 +252,6 @@ DELETE /movies/1
 HTTP/1.1 204 No Content
 (empty body)
 ```
-
-![DELETE /movies/1 204 No Content](movie-api/screenshots/06-delete-204.png)
 
 **Filtered collection**
 
@@ -249,8 +263,6 @@ HTTP/1.1 200 OK
  {"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
 ```
 
-![Filtered and sorted GET /movies 200 OK](movie-api/screenshots/07-filter-200.png)
-
 ### Invalid input and missing resources
 
 ```text
@@ -259,8 +271,6 @@ HTTP/1.1 400 Bad Request
 {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid",
   "details":["title must be a non-empty string","year must be a valid integer","genre is required"]}}
 ```
-
-![Invalid POST 400 Bad Request](movie-api/screenshots/03-post-invalid-400.png)
 
 ```text
 PUT /movies/1   {"title":"Inception"}
@@ -288,19 +298,20 @@ HTTP/1.1 404 Not Found
 
 ### Logging in the terminal
 
-**Simple logger** (`node app.js --simple-logger`, then GET /movies, GET /movies/1, POST /movies, PATCH /movies/1):
+**Simple logger** (`node app.js --simple-logger` on my laptop). It printed one line per request: method and URL, nothing else. POST appears twice because I sent it twice:
 
 ```text
 Movie API running on http://localhost:3000
 GET /movies
 GET /movies/1
 POST /movies
+POST /movies
 PATCH /movies/1
 ```
 
-![Simple logger output in the terminal](movie-api/screenshots/02-simple-logger-terminal.png)
+![Simple logger output in the VS Code terminal](movie-api/screenshots/05-simple-logger-terminal.png)
 
-**Morgan** (`node app.js`, all 26 requests from `requests.http`):
+**Morgan** (`node app.js`, full run of all 26 requests in `requests.http`, also saved in `test-evidence.txt`). Every line shows method, URL, status code, response time and response size:
 
 ```text
 Movie API running on http://localhost:3000
@@ -331,8 +342,6 @@ GET /movies/1 404 0.165 ms - 64
 GET /does-not-exist 404 0.190 ms - 83
 POST /movies 400 1.227 ms - 76
 ```
-
-![Morgan output in the terminal](movie-api/screenshots/01-morgan-terminal.png)
 
 ---
 
