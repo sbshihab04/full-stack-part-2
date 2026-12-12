@@ -162,8 +162,7 @@ GET {{baseUrl}}/movies?year=abc
 
 ########## 7. PERSISTENCE ##########
 # Stop the server with Ctrl + C, start it again with "node app.js",
-# then run this request. Arrival (created in test 6) is still there,
-# whatever id PostgreSQL gave it.
+# then run this request. Arrival (id 4) is still there.
 
 ### 27. After restarting Express -> 200, Arrival still exists
-GET {{baseUrl}}/movies?director=villeneuve
+GET {{baseUrl}}/movies/4

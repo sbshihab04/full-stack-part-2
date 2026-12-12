@@ -52,7 +52,7 @@
 
 **What stayed the same in the REST API?** The URLs, the HTTP methods, the JSON shape of a movie (id, title, director, year), the status codes (200, 201, 204, 400, 404), the validation with validateMovie() and the error format { error: { code, message, details } }. Only the inside of the route handlers changed: array methods became SQL. (One small change: the course table uses director instead of my Week 2 genre, so I followed the course spec.)
 
-**What proved that the data was persistent?** I created Arrival with POST /movies (ids 4 and 5, because I sent the request twice), saw the rows in pgAdmin, stopped Express with Ctrl + C and started it again. GET /movies?director=villeneuve still returned both Arrival rows with 200. In Weeks 1–3 a movie created with POST was always gone after a restart.
+**What proved that the data was persistent?** I created Arrival with POST /movies (ids 4 and 5, because I sent the request twice), saw the rows in pgAdmin, stopped Express with Ctrl + C and started it again. GET /movies/4 still returned Arrival with 200. In Weeks 1–3 a movie created with POST was always gone after a restart.
 
 ## Exercises, relevant code, explanations and screenshots
 
@@ -239,7 +239,7 @@ requests.http has 27 requests. I ran database.sql, started the server and ran th
 | Filter | ?director=nolan, ?year=2016, ?minYear=2010 | 200, correct rows |
 | Sort | ?sortBy=year, ?sortBy=title | 200, correct order |
 | Invalid query | ?sortBy=rating, ?year=abc | 400 |
-| After restart | GET /movies?director=villeneuve | 200, Arrival |
+| After restart | GET /movies/4 | 200, Arrival |
 
 Screenshots from my laptop (VS Code REST Client):
 
@@ -256,10 +256,10 @@ After POST, PUT, PATCH and DELETE I checked the table in pgAdmin. Inception has 
 
 ### Persistence proof
 
-1) POST /movies created Arrival (ids 4 and 5). 2) I saw the rows in pgAdmin. 3) I stopped Express with Ctrl + C. 4) I started it again with node app.js. 5) GET /movies?director=villeneuve still returned both Arrival rows with 200 OK.
+1) POST /movies created Arrival (ids 4 and 5). 2) I saw the rows in pgAdmin. 3) I stopped Express with Ctrl + C. 4) I started it again with node app.js. 5) GET /movies/4 still returned Arrival with 200 OK. The terminal in the screenshot shows the last test requests, then the restart and the new request.
 
-![Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns both Arrival rows from PostgreSQL.](movie-api/screenshots/07-persistence-restart.png)
-*Screenshot 7. Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns both Arrival rows from PostgreSQL.*
+![Express stopped and restarted in the terminal; GET /movies/4 still returns Arrival from PostgreSQL.](movie-api/screenshots/07-persistence-restart.png)
+*Screenshot 7. Express stopped and restarted in the terminal; GET /movies/4 still returns Arrival from PostgreSQL.*
 
 ### What I learned
 
