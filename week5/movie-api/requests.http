@@ -1,0 +1,159 @@
+# Week 5 Movie API tests (VS Code REST Client)
+# Request pipeline: Router -> validateMovieId -> validateMovie(Joi) -> Controller -> Model -> PostgreSQL
+#
+# Before running from top to bottom:
+#   1. run database.sql in pgAdmin (resets the table to 3 movies, ids 1-3)
+#   2. start the server with "npm start"
+# The new movie from test 6 then gets id 4.
+
+@baseUrl = http://localhost:3001
+
+########## 1. REGRESSION: the old API still works ##########
+
+### 1. Database health -> 200
+GET {{baseUrl}}/health/database
+
+### 2. GET all Movies -> 200, array of 3 movies
+GET {{baseUrl}}/movies
+
+### 3. GET existing Movie -> 200, Inception
+GET {{baseUrl}}/movies/1
+
+### 4. GET missing Movie -> 404 MOVIE_NOT_FOUND
+GET {{baseUrl}}/movies/999
+
+### 5. Invalid Movie ID -> 400 INVALID_ID (validateMovieId stops it, Controller never runs)
+GET {{baseUrl}}/movies/abc
+
+########## 2. POST + Joi (movieCreateSchema) ##########
+
+### 6. Valid POST -> 201 + Location: /movies/4, spaces in the title are trimmed by Joi
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "  Arrival  ",
+  "director": "Denis Villeneuve",
+  "year": 2016
+}
+
+### 7. Missing required POST field (director) -> 400 "director is required"
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Dune",
+  "year": 2021
+}
+
+### 8. Wrong data type (year is a string) -> 400 "year must be a number"
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Dune",
+  "director": "Denis Villeneuve",
+  "year": "2021"
+}
+
+### 9. Unknown property -> 400 "rating is not allowed"
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Dune",
+  "director": "Denis Villeneuve",
+  "year": 2021,
+  "rating": 10
+}
+
+### 10. Several errors at once -> 400 with 3 details (abortEarly: false)
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "",
+  "year": 1800
+}
+
+########## 3. PUT (movieCreateSchema) ##########
+
+### 11. Complete PUT -> 200, all fields replaced
+PUT {{baseUrl}}/movies/2
+Content-Type: application/json
+
+{
+  "title": "The Matrix Reloaded",
+  "director": "The Wachowskis",
+  "year": 2003
+}
+
+### 12. Incomplete PUT (director missing) -> 400
+PUT {{baseUrl}}/movies/2
+Content-Type: application/json
+
+{
+  "title": "The Matrix",
+  "year": 1999
+}
+
+### 13. PUT a missing Movie -> 404
+PUT {{baseUrl}}/movies/999
+Content-Type: application/json
+
+{
+  "title": "Nobody",
+  "director": "Nobody",
+  "year": 2000
+}
+
+########## 4. PATCH (movieUpdateSchema) ##########
+
+### 14. Valid PATCH with one field -> 200, only year changes
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "year": 2011
+}
+
+### 15. Empty PATCH -> 400 "value must have at least 1 key"
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{}
+
+### 16. PATCH with an unknown property -> 400 "rating is not allowed"
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "rating": 10
+}
+
+### 17. PATCH with only spaces -> 400 (trimmed to empty)
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "director": "   "
+}
+
+########## 5. DELETE ##########
+
+### 18. DELETE existing -> 204 No Content
+DELETE {{baseUrl}}/movies/3
+
+### 19. Repeat DELETE -> 404
+DELETE {{baseUrl}}/movies/3
+
+########## 6. Filters and fallback (still work after the refactor) ##########
+
+### 20. Filter + sort -> 200
+GET {{baseUrl}}/movies?minYear=2010&sortBy=title
+
+### 21. Invalid sort column -> 400
+GET {{baseUrl}}/movies?sortBy=rating
+
+### 22. Unknown route -> 404 ROUTE_NOT_FOUND (notFoundHandler)
+GET {{baseUrl}}/actors
