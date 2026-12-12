@@ -203,7 +203,7 @@ There are 26 test requests in `requests.http` (REST Client). They cover success,
 
 ### Screenshots from my laptop (REST Client in VS Code)
 
-I ran the requests from `requests.http` on my own laptop with `node app.js --simple-logger`.
+I ran the requests from `requests.http` on my own laptop.
 
 **GET /movies → 200**, an array with the 5 starting movies:
 
@@ -213,7 +213,7 @@ I ran the requests from `requests.http` on my own laptop with `node app.js --sim
 
 ![GET /movies/1 200 OK](movie-api/screenshots/02-get-movie-1-200.png)
 
-**POST /movies → 201**, the server created the id. I sent the request twice, so this second Arrival got id 7:
+**POST /movies → 201**, the server created id 6 (fresh server with `node app.js`):
 
 ![POST /movies 201 Created](movie-api/screenshots/03-post-201.png)
 
@@ -264,6 +264,16 @@ HTTP/1.1 200 OK
 ```
 
 ### Invalid input and missing resources
+
+**GET /movies/999 → 404** with the consistent JSON error (screenshot from my laptop):
+
+![GET /movies/999 404 Not Found](movie-api/screenshots/06-get-999-404.png)
+
+**Invalid POST → 400** with validation details (screenshot from my laptop):
+
+![Invalid POST 400 Bad Request](movie-api/screenshots/07-post-invalid-400.png)
+
+All error cases from the full test run:
 
 ```text
 POST /movies   {"title":"","year":"not a number"}
