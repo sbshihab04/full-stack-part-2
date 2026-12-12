@@ -1,7 +1,7 @@
 # Study Diary – Week 1
 
-**Course:** Backend Development
-**Topic:** Backend toolchain, first Movie REST API, testing with REST Client and Postman
+**Course:** Backend Development  
+**Topic:** Backend toolchain, first Movie REST API, testing with REST Client and Postman  
 **GitHub repository:** https://github.com/sbshihab04/full-stack-part-2/tree/main/week1
 
 ---
