@@ -1,7 +1,8 @@
 {
   "name": "movie-api",
   "version": "1.0.0",
-  "description": "Week 5 Movie REST API (baseline copied from Week 4): Express + PostgreSQL (node-postgres), parameterized SQL CRUD",
+  "description": "Week 5 Movie REST API: modular Express (Router, Middleware, Controller, Model) + PostgreSQL",
+  "type": "module",
   "main": "app.js",
   "scripts": {
     "start": "node app.js"
