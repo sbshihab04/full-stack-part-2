@@ -52,7 +52,7 @@
 
 **What stayed the same in the REST API?** The URLs, the HTTP methods, the JSON shape of a movie (id, title, director, year), the status codes (200, 201, 204, 400, 404), the validation with validateMovie() and the error format { error: { code, message, details } }. Only the inside of the route handlers changed: array methods became SQL. (One small change: the course table uses director instead of my Week 2 genre, so I followed the course spec.)
 
-**What proved that the data was persistent?** I created Arrival with POST /movies (id 5), saw the row in pgAdmin, stopped Express with Ctrl + C and started it again. GET /movies?director=villeneuve still returned Arrival (id 5) with 200. In Weeks 1–3 a movie created with POST was always gone after a restart.
+**What proved that the data was persistent?** I created Arrival with POST /movies (ids 4 and 5, because I sent the request twice), saw the rows in pgAdmin, stopped Express with Ctrl + C and started it again. GET /movies?director=villeneuve still returned both Arrival rows with 200. In Weeks 1–3 a movie created with POST was always gone after a restart.
 
 ## Exercises, relevant code, explanations and screenshots
 
@@ -229,7 +229,7 @@ requests.http has 27 requests. I ran database.sql, started the server and ran th
 | GET all | GET /movies | 200, array of 3 rows |
 | GET existing / missing | GET /movies/1, /movies/999 | 200 / 404 |
 | Invalid id | GET /movies/abc | 400 INVALID_ID |
-| POST valid / invalid | Arrival / empty title, year as text | 201 id 5 / 400 |
+| POST valid / invalid | Arrival / empty title, year as text | 201 (sent twice: ids 4, 5) / 400 |
 | SQL injection as data | title "Robert'); DROP TABLE movies; --" | 201, saved as text |
 | PUT complete / incomplete | PUT /movies/2 / without director | 200 / 400 |
 | PATCH one field / empty | {"year": 2011} / {} | 200 / 400 |
@@ -243,23 +243,23 @@ requests.http has 27 requests. I ran database.sql, started the server and ran th
 
 Screenshots from my laptop (VS Code REST Client):
 
-![POST /movies returns 201 Created; PostgreSQL generated the id (5 on my run, see below).](movie-api/screenshots/04-post-201.png)
-*Screenshot 4. POST /movies returns 201 Created; PostgreSQL generated the id (5 on my run, see below).*
+![POST /movies returns 201 Created; PostgreSQL generated the id. I clicked Send Request twice by accident, so this is the second Arrival, id 5.](movie-api/screenshots/04-post-201.png)
+*Screenshot 4. POST /movies returns 201 Created; PostgreSQL generated the id. I clicked Send Request twice by accident, so this is the second Arrival, id 5.*
 
 ![PUT without director is rejected with 400 VALIDATION_ERROR before any SQL runs.](movie-api/screenshots/05-put-incomplete-400.png)
 *Screenshot 5. PUT without director is rejected with 400 VALIDATION_ERROR before any SQL runs.*
 
-After POST, PUT, PATCH and DELETE I checked the table in pgAdmin. Arrival (id 5) is there, The Matrix was replaced, Inception has the year 2011, and Parasite (id 3) is gone:
+After POST, PUT, PATCH and DELETE I checked the table in pgAdmin. Inception has the year 2011 (PATCH), The Matrix was replaced by The Matrix Reloaded (PUT), Parasite (id 3) is gone (DELETE), and the SQL injection title is saved as normal text (id 6). Arrival is there twice (ids 4 and 5) because I sent the POST twice. That was a useful mistake: it shows that POST is not idempotent, every POST creates a new row with a new id, while sending the same PUT twice would give the same result:
 
 ![SELECT * FROM movies in pgAdmin: the changes made through the API are real rows in PostgreSQL.](movie-api/screenshots/06-pgadmin-after-api.png)
 *Screenshot 6. SELECT * FROM movies in pgAdmin: the changes made through the API are real rows in PostgreSQL.*
 
 ### Persistence proof
 
-1) POST /movies created Arrival (id 5). 2) I saw the row in pgAdmin. 3) I stopped Express with Ctrl + C. 4) I started it again with node app.js. 5) GET /movies?director=villeneuve still returned Arrival with 200 OK.
+1) POST /movies created Arrival (ids 4 and 5). 2) I saw the rows in pgAdmin. 3) I stopped Express with Ctrl + C. 4) I started it again with node app.js. 5) GET /movies?director=villeneuve still returned both Arrival rows with 200 OK.
 
-![Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns Arrival from PostgreSQL.](movie-api/screenshots/07-persistence-restart.png)
-*Screenshot 7. Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns Arrival from PostgreSQL.*
+![Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns both Arrival rows from PostgreSQL.](movie-api/screenshots/07-persistence-restart.png)
+*Screenshot 7. Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns both Arrival rows from PostgreSQL.*
 
 ### What I learned
 
