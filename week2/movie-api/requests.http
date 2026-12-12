@@ -1,0 +1,154 @@
+# Week 2 Movie API tests (VS Code REST Client)
+# Restart the server (Ctrl + C, then node app.js) before running the tests
+# from top to bottom, so the data starts from the same 5 movies every time.
+
+@baseUrl = http://localhost:3000
+
+########## 1. READ ##########
+
+### 1. Get all movies -> 200, an array of 5 movies
+GET {{baseUrl}}/movies
+
+### 2. Get one existing movie -> 200, Inception
+GET {{baseUrl}}/movies/1
+
+### 3. Get a missing movie -> 404 MOVIE_NOT_FOUND
+GET {{baseUrl}}/movies/999
+
+########## 2. CREATE ##########
+
+### 4. Create a valid movie -> 201, server creates id 6
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "year": 2016,
+  "genre": "Sci-Fi"
+}
+
+### 5. Check that the new movie exists -> 200
+GET {{baseUrl}}/movies/6
+
+### 6. Create an invalid movie -> 400 VALIDATION_ERROR with details
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "",
+  "year": "not a number"
+}
+
+### 7. Create a movie with a year that is too old -> 400
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Too Old",
+  "year": 1800,
+  "genre": "Drama"
+}
+
+########## 3. REPLACE (PUT) ##########
+
+### 8. Replace a movie with PUT -> 200, all fields replaced, id stays 1
+PUT {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "title": "Inception: Updated Edition",
+  "year": 2010,
+  "genre": "Sci-Fi"
+}
+
+### 9. PUT with a missing property (no year, no genre) -> 400
+PUT {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "title": "Inception"
+}
+
+### 10. PUT a missing movie -> 404
+PUT {{baseUrl}}/movies/999
+Content-Type: application/json
+
+{
+  "title": "Nobody",
+  "year": 2000,
+  "genre": "Drama"
+}
+
+########## 4. PARTIAL UPDATE (PATCH) ##########
+
+### 11. Partially update a movie -> 200, only year changes
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "year": 2011
+}
+
+### 12. PATCH with an invalid value -> 400
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "genre": ""
+}
+
+### 13. PATCH a missing movie -> 404
+PATCH {{baseUrl}}/movies/999
+Content-Type: application/json
+
+{
+  "year": 2000
+}
+
+########## 5. QUERY PARAMETERS ##########
+
+### 14. Filter by genre (case-insensitive) -> 200, only Sci-Fi movies
+GET {{baseUrl}}/movies?genre=sci-fi
+
+### 15. Filter by minYear -> 200, movies from 2010 onwards
+GET {{baseUrl}}/movies?minYear=2010
+
+### 16. Filter by genre and year, sort by year -> 200
+GET {{baseUrl}}/movies?genre=Sci-Fi&minYear=2000&sort=year
+
+### 17. Sort by title -> 200, alphabetical
+GET {{baseUrl}}/movies?sort=title
+
+### 18. No matches -> 200 with an empty array []
+GET {{baseUrl}}/movies?genre=Western
+
+### 19. Invalid minYear -> 400 INVALID_QUERY_PARAMETER
+GET {{baseUrl}}/movies?minYear=invalid
+
+### 20. Unsupported sort value -> 400
+GET {{baseUrl}}/movies?sort=rating
+
+### 21. Original order is unchanged after sorting -> ids 1,2,3,4,5,6
+GET {{baseUrl}}/movies
+
+########## 6. DELETE ##########
+
+### 22. Delete an existing movie -> 204, empty body
+DELETE {{baseUrl}}/movies/1
+
+### 23. Delete the same movie again -> 404
+DELETE {{baseUrl}}/movies/1
+
+### 24. Get the deleted movie -> 404
+GET {{baseUrl}}/movies/1
+
+########## 7. MIDDLEWARE ##########
+
+### 25. Unknown route -> 404 ROUTE_NOT_FOUND
+GET {{baseUrl}}/does-not-exist
+
+### 26. Broken JSON body -> 400 INVALID_JSON (handled by the error handler)
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{ "title": "Broken", }

@@ -1,0 +1,180 @@
+Week 2 Movie API - test run of every request in requests.http (top to bottom, fresh server)
+Server started with: node app.js   (Morgan 'dev' logger)
+
+=== 1. Get all movies -> 200, an array of 5 movies
+GET /movies
+HTTP/1.1 200 OK
+[{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"The Godfather","year":1972,"genre":"Crime"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"}]
+
+=== 2. Get one existing movie -> 200, Inception
+GET /movies/1
+HTTP/1.1 200 OK
+{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"}
+
+=== 3. Get a missing movie -> 404 MOVIE_NOT_FOUND
+GET /movies/999
+HTTP/1.1 404 Not Found
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+=== 4. Create a valid movie -> 201, server creates id 6
+POST /movies
+Body: { "title": "Arrival", "year": 2016, "genre": "Sci-Fi" }
+HTTP/1.1 201 Created
+{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}
+
+=== 5. Check that the new movie exists -> 200
+GET /movies/6
+HTTP/1.1 200 OK
+{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}
+
+=== 6. Create an invalid movie -> 400 VALIDATION_ERROR with details
+POST /movies
+Body: { "title": "", "year": "not a number" }
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["title must be a non-empty string","year must be a valid integer","genre is required"]}}
+
+=== 7. Create a movie with a year that is too old -> 400
+POST /movies
+Body: { "title": "Too Old", "year": 1800, "genre": "Drama" }
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["year must be a valid integer"]}}
+
+=== 8. Replace a movie with PUT -> 200, all fields replaced, id stays 1
+PUT /movies/1
+Body: { "title": "Inception: Updated Edition", "year": 2010, "genre": "Sci-Fi" }
+HTTP/1.1 200 OK
+{"id":1,"title":"Inception: Updated Edition","year":2010,"genre":"Sci-Fi"}
+
+=== 9. PUT with a missing property (no year, no genre) -> 400
+PUT /movies/1
+Body: { "title": "Inception" }
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["year is required","genre is required"]}}
+
+=== 10. PUT a missing movie -> 404
+PUT /movies/999
+Body: { "title": "Nobody", "year": 2000, "genre": "Drama" }
+HTTP/1.1 404 Not Found
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+=== 11. Partially update a movie -> 200, only year changes
+PATCH /movies/1
+Body: { "year": 2011 }
+HTTP/1.1 200 OK
+{"id":1,"title":"Inception: Updated Edition","year":2011,"genre":"Sci-Fi"}
+
+=== 12. PATCH with an invalid value -> 400
+PATCH /movies/1
+Body: { "genre": "" }
+HTTP/1.1 400 Bad Request
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["genre must be a non-empty string"]}}
+
+=== 13. PATCH a missing movie -> 404
+PATCH /movies/999
+Body: { "year": 2000 }
+HTTP/1.1 404 Not Found
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+=== 14. Filter by genre (case-insensitive) -> 200, only Sci-Fi movies
+GET /movies?genre=sci-fi
+HTTP/1.1 200 OK
+[{"id":1,"title":"Inception: Updated Edition","year":2011,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+
+=== 15. Filter by minYear -> 200, movies from 2010 onwards
+GET /movies?minYear=2010
+HTTP/1.1 200 OK
+[{"id":1,"title":"Inception: Updated Edition","year":2011,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+
+=== 16. Filter by genre and year, sort by year -> 200
+GET /movies?genre=Sci-Fi&minYear=2000&sort=year
+HTTP/1.1 200 OK
+[{"id":1,"title":"Inception: Updated Edition","year":2011,"genre":"Sci-Fi"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+
+=== 17. Sort by title -> 200, alphabetical
+GET /movies?sort=title
+HTTP/1.1 200 OK
+[{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"},{"id":1,"title":"Inception: Updated Edition","year":2011,"genre":"Sci-Fi"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"The Godfather","year":1972,"genre":"Crime"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"}]
+
+=== 18. No matches -> 200 with an empty array []
+GET /movies?genre=Western
+HTTP/1.1 200 OK
+[]
+
+=== 19. Invalid minYear -> 400 INVALID_QUERY_PARAMETER
+GET /movies?minYear=invalid
+HTTP/1.1 400 Bad Request
+{"error":{"code":"INVALID_QUERY_PARAMETER","message":"Query parameters are invalid","details":["minYear must be an integer"]}}
+
+=== 20. Unsupported sort value -> 400
+GET /movies?sort=rating
+HTTP/1.1 400 Bad Request
+{"error":{"code":"INVALID_QUERY_PARAMETER","message":"Query parameters are invalid","details":["sort must be 'year' or 'title'"]}}
+
+=== 21. Original order is unchanged after sorting -> ids 1,2,3,4,5,6
+GET /movies
+HTTP/1.1 200 OK
+[{"id":1,"title":"Inception: Updated Edition","year":2011,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"The Godfather","year":1972,"genre":"Crime"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+
+=== 22. Delete an existing movie -> 204, empty body
+DELETE /movies/1
+HTTP/1.1 204 No Content
+(empty body, content-length: none)
+
+=== 23. Delete the same movie again -> 404
+DELETE /movies/1
+HTTP/1.1 404 Not Found
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+=== 24. Get the deleted movie -> 404
+GET /movies/1
+HTTP/1.1 404 Not Found
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+=== 25. Unknown route -> 404 ROUTE_NOT_FOUND
+GET /does-not-exist
+HTTP/1.1 404 Not Found
+{"error":{"code":"ROUTE_NOT_FOUND","message":"The requested route does not exist"}}
+
+=== 26. Broken JSON body -> 400 INVALID_JSON (handled by the error handler)
+POST /movies
+Body: { "title": "Broken", }
+HTTP/1.1 400 Bad Request
+{"error":{"code":"INVALID_JSON","message":"Request body is not valid JSON"}}
+
+
+=== Server terminal output
+Movie API running on http://localhost:3000
+GET /movies 200 2.260 ms - 299
+GET /movies/1 200 0.544 ms - 57
+GET /movies/999 404 0.318 ms - 64
+POST /movies 201 5.309 ms - 55
+GET /movies/6 200 0.248 ms - 55
+POST /movies 400 0.493 ms - 169
+POST /movies 400 0.468 ms - 114
+PUT /movies/1 200 0.368 ms - 74
+PUT /movies/1 400 0.562 ms - 122
+PUT /movies/999 404 0.302 ms - 64
+PATCH /movies/1 200 0.322 ms - 74
+PATCH /movies/1 400 0.417 ms - 118
+PATCH /movies/999 404 0.507 ms - 64
+GET /movies?genre=sci-fi 200 0.251 ms - 252
+GET /movies?minYear=2010 200 0.191 ms - 252
+GET /movies?genre=Sci-Fi&minYear=2000&sort=year 200 0.235 ms - 193
+GET /movies?sort=title 200 7.446 ms - 372
+GET /movies?genre=Western 200 0.146 ms - 2
+GET /movies?minYear=invalid 400 0.245 ms - 126
+GET /movies?sort=rating 400 0.234 ms - 130
+GET /movies 200 0.163 ms - 372
+DELETE /movies/1 204 0.189 ms - -
+DELETE /movies/1 404 0.173 ms - 64
+GET /movies/1 404 0.165 ms - 64
+GET /does-not-exist 404 0.190 ms - 83
+POST /movies 400 1.227 ms - 76
+
+
+=== Simple logger run: node app.js --simple-logger, then GET /movies, GET /movies/1, POST /movies, PATCH /movies/1
+Movie API running on http://localhost:3000
+GET /movies
+GET /movies/1
+POST /movies
+PATCH /movies/1
