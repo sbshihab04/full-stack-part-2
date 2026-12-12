@@ -1,0 +1,137 @@
+Week 4 Movie API (Express + PostgreSQL 16) – test run, 2026-12-12
+Database reset with database.sql, server started with: node app.js
+Requests 1-26 from requests.http, run top to bottom.
+==================================================================
+
+### 1. Database health -> 200, status "ok" + databaseTime from PostgreSQL
+GET /health/database -> 200
+{"status":"ok","databaseTime":"2026-12-12T15:21:41.511Z"}
+
+### 2. Get all movies -> 200, JSON array of 3 rows ordered by id
+GET /movies -> 200
+[{"id":1,"title":"Inception","director":"Christopher Nolan","year":2010},{"id":2,"title":"The Matrix","director":"The Wachowskis","year":1999},{"id":3,"title":"Parasite","director":"Bong Joon-ho","year":2019}]
+
+### 3. Get one existing movie -> 200, Inception
+GET /movies/1 -> 200
+{"id":1,"title":"Inception","director":"Christopher Nolan","year":2010}
+
+### 4. Get a missing movie -> 404 MOVIE_NOT_FOUND
+GET /movies/999 -> 404
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+### 5. Invalid id -> 400 INVALID_ID (the database is not even asked)
+GET /movies/abc -> 400
+{"error":{"code":"INVALID_ID","message":"Movie id must be a positive integer"}}
+
+### 6. Create a valid movie -> 201, PostgreSQL creates id 4
+POST /movies -> 201
+{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016}
+
+### 7. Create an invalid movie -> 400 VALIDATION_ERROR with details
+POST /movies -> 400
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["title must be a non-empty string (max 200 characters)","director is required","year must be an integer between 1888 and 2031"]}}
+
+### 8. SQL injection attempt is stored as plain text, the table is fine -> 201
+POST /movies -> 201
+{"id":5,"title":"Robert'); DROP TABLE movies; --","director":"Bobby Tables","year":2020}
+
+### 9. Complete PUT -> 200, all fields replaced, id stays 2
+PUT /movies/2 -> 200
+{"id":2,"title":"The Matrix Reloaded","director":"The Wachowskis","year":2003}
+
+### 10. Incomplete PUT (director missing) -> 400 VALIDATION_ERROR
+PUT /movies/2 -> 400
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["director is required"]}}
+
+### 11. PUT a missing movie -> 404
+PUT /movies/999 -> 404
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+### 12. PATCH one field -> 200, only year changes, title stays Inception
+PATCH /movies/1 -> 200
+{"id":1,"title":"Inception","director":"Christopher Nolan","year":2011}
+
+### 13. Empty PATCH -> 400 VALIDATION_ERROR
+PATCH /movies/1 -> 400
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["body must contain at least one of: title, director, year"]}}
+
+### 14. PATCH with an unknown field only -> 400 (not in the allow-list)
+PATCH /movies/1 -> 400
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["body must contain at least one of: title, director, year"]}}
+
+### 15. PATCH with an invalid value -> 400
+PATCH /movies/1 -> 400
+{"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":["director must be a non-empty string (max 200 characters)"]}}
+
+### 16. PATCH a missing movie -> 404
+PATCH /movies/999 -> 404
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+### 17. Delete movie 3 -> 204 No Content, empty body
+DELETE /movies/3 -> 204
+(empty body)
+
+### 18. Delete the same movie again -> 404
+DELETE /movies/3 -> 404
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+### 19. Get the deleted movie -> 404
+GET /movies/3 -> 404
+{"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+### 20. Filter by director (case-insensitive, part of the name) -> 200, Nolan only
+GET /movies?director=nolan -> 200
+[{"id":1,"title":"Inception","director":"Christopher Nolan","year":2011}]
+
+### 21. Filter by exact year -> 200, only 2016 (Arrival)
+GET /movies?year=2016 -> 200
+[{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016}]
+
+### 22. Filter by minimum year -> 200, 2010 and newer
+GET /movies?minYear=2010 -> 200
+[{"id":1,"title":"Inception","director":"Christopher Nolan","year":2011},{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016},{"id":5,"title":"Robert'); DROP TABLE movies; --","director":"Bobby Tables","year":2020}]
+
+### 23. Sort by year -> 200, oldest first
+GET /movies?sortBy=year -> 200
+[{"id":2,"title":"The Matrix Reloaded","director":"The Wachowskis","year":2003},{"id":1,"title":"Inception","director":"Christopher Nolan","year":2011},{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016},{"id":5,"title":"Robert'); DROP TABLE movies; --","director":"Bobby Tables","year":2020}]
+
+### 24. Sort by title -> 200, A to Z
+GET /movies?sortBy=title -> 200
+[{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016},{"id":1,"title":"Inception","director":"Christopher Nolan","year":2011},{"id":5,"title":"Robert'); DROP TABLE movies; --","director":"Bobby Tables","year":2020},{"id":2,"title":"The Matrix Reloaded","director":"The Wachowskis","year":2003}]
+
+### 25. Invalid sort column -> 400 (not in the allow-list)
+GET /movies?sortBy=rating -> 400
+{"error":{"code":"INVALID_QUERY_PARAMETER","message":"Query parameters are invalid","details":["sortBy must be 'id', 'year' or 'title'"]}}
+
+### 26. Invalid year filter -> 400
+GET /movies?year=abc -> 400
+{"error":{"code":"INVALID_QUERY_PARAMETER","message":"Query parameters are invalid","details":["year must be an integer"]}}
+
+==================================================================
+PERSISTENCE TEST
+1) Rows in PostgreSQL after the API tests (psql):
+ id |              title              |     director      | release_year 
+----+---------------------------------+-------------------+--------------
+  1 | Inception                       | Christopher Nolan |         2011
+  2 | The Matrix Reloaded             | The Wachowskis    |         2003
+  4 | Arrival                         | Denis Villeneuve  |         2016
+  5 | Robert'); DROP TABLE movies; -- | Bobby Tables      |         2020
+(4 rows)
+
+2) Express stopped (Ctrl + C). GET /movies now: 000 = connection refused
+3) Express started again (node app.js).
+
+### 27. After restarting Express -> 200, Arrival still exists
+GET /movies/4 -> 200
+{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016}
+
+GET /movies after the restart:
+[{"id":1,"title":"Inception","director":"Christopher Nolan","year":2011},{"id":2,"title":"The Matrix Reloaded","director":"The Wachowskis","year":2003},{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016},{"id":5,"title":"Robert'); DROP TABLE movies; --","director":"Bobby Tables","year":2020}]
+
+==================================================================
+ERROR MIDDLEWARE
+PostgreSQL service stopped -> GET /health/database: {"error":{"code":"DATABASE_UNAVAILABLE","message":"The database is not available"}} 503
+PostgreSQL started again -> GET /health/database: {"status":"ok","databaseTime":"2026-12-12T15:21:46.738Z"} 200
+Wrong password in the environment -> GET /health/database: {"error":{"code":"INTERNAL_SERVER_ERROR","message":"An unexpected server error occurred"}} 500
+  server terminal: Error: 28P01 password authentication failed for user "postgres"
+  (the client never sees SQL details or credentials)
