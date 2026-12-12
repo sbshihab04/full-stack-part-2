@@ -1,0 +1,126 @@
+Week 5 test evidence – run in the cloud test environment against a real PostgreSQL 16
+(the person's own laptop runs PostgreSQL on port 5433; the code is the same).
+Database reset with database.sql before each run.
+
+=== Checkpoint 1: Week 4 code before modularization (CommonJS app.js) ===
+PASS 1 Database health | GET /health/database -> 200 (expected 200)
+     {"status":"ok","databaseTime":"2026-12-12T16:26:11.240Z"}
+PASS 2 GET all | GET /movies -> 200 (expected 200)
+     [{"id":1,"title":"Inception","director":"Christopher Nolan","year":2010},{"id":2,"title":"The Matrix","director":"The Wachowskis","year":1999},{"id":3,"title":"Parasite","director":"Bong Joon-ho","year":2019}]
+PASS 3 GET one | GET /movies/1 -> 200 (expected 200)
+     {"id":1,"title":"Inception","director":"Christopher Nolan","year":2010}
+PASS 4 POST | POST /movies -> 201 (expected 201)
+     {"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016}
+PASS 5 PUT | PUT /movies/2 -> 200 (expected 200)
+     {"id":2,"title":"The Matrix Reloaded","director":"The Wachowskis","year":2003}
+PASS 6 PATCH | PATCH /movies/1 -> 200 (expected 200)
+     {"id":1,"title":"Inception","director":"Christopher Nolan","year":2011}
+PASS 7 DELETE | DELETE /movies/3 -> 204 (expected 204)
+     (empty body)
+PASS 8 GET missing | GET /movies/999 -> 404 (expected 404)
+     {"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+
+8/8 passed
+
+=== Checkpoint 2: after 'Modularize Movie API' – full Week 4 regression set ===
+PASS 1 health | GET /health/database -> 200 (expected 200)
+PASS 2 GET all | GET /movies -> 200 (expected 200)
+PASS 3 GET 1 | GET /movies/1 -> 200 (expected 200)
+PASS 4 GET 999 | GET /movies/999 -> 404 (expected 404)
+PASS 5 GET abc | GET /movies/abc -> 400 (expected 400)
+PASS 6 POST valid | POST /movies -> 201 (expected 201) Location: /movies/4
+PASS 7 POST invalid | POST /movies -> 400 (expected 400)
+PASS 8 POST sql injection text | POST /movies -> 201 (expected 201) Location: /movies/5
+PASS 9 PUT complete | PUT /movies/2 -> 200 (expected 200)
+PASS 10 PUT incomplete | PUT /movies/2 -> 400 (expected 400)
+PASS 11 PUT 999 | PUT /movies/999 -> 404 (expected 404)
+PASS 12 PATCH one field | PATCH /movies/1 -> 200 (expected 200)
+PASS 13 PATCH empty | PATCH /movies/1 -> 400 (expected 400)
+PASS 14 PATCH unknown only | PATCH /movies/1 -> 400 (expected 400)
+PASS 15 PATCH invalid value | PATCH /movies/1 -> 400 (expected 400)
+PASS 16 PATCH 999 | PATCH /movies/999 -> 404 (expected 404)
+PASS 17 DELETE 3 | DELETE /movies/3 -> 204 (expected 204)
+PASS 18 DELETE 3 again | DELETE /movies/3 -> 404 (expected 404)
+PASS 19 GET 3 | GET /movies/3 -> 404 (expected 404)
+PASS 20 filter director | GET /movies?director=nolan -> 200 (expected 200)
+PASS 21 filter year | GET /movies?year=2016 -> 200 (expected 200)
+PASS 22 minYear | GET /movies?minYear=2010 -> 200 (expected 200)
+PASS 23 sort year | GET /movies?sortBy=year -> 200 (expected 200)
+PASS 24 sort title | GET /movies?sortBy=title -> 200 (expected 200)
+PASS 25 bad sort | GET /movies?sortBy=rating -> 400 (expected 400)
+PASS 26 bad year filter | GET /movies?year=abc -> 400 (expected 400)
+PASS 27 broken JSON | POST /movies -> 400 (expected 400)
+PASS 28 unknown route | GET /actors -> 404 (expected 404)
+PASS 29 GET 0 | GET /movies/0 -> 400 (expected 400)
+
+29/29 passed
+
+=== Checkpoint 3: after Joi – every request in requests.http ===
+PASS 1 | GET /health/database -> 200 (expected 200)
+     {"status":"ok","databaseTime":"2026-12-12T16:28:59.219Z"}
+PASS 2 | GET /movies -> 200 (expected 200)
+     [{"id":1,"title":"Inception","director":"Christopher Nolan","year":2010},{"id":2,"title":"The Matrix","director":"The Wachowskis","year":1999},{"id":3,"title":"Parasite","director":"Bong Joon-ho","year":2019}]
+PASS 3 | GET /movies/1 -> 200 (expected 200)
+     {"id":1,"title":"Inception","director":"Christopher Nolan","year":2010}
+PASS 4 | GET /movies/999 -> 404 (expected 404)
+     {"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+PASS 5 | GET /movies/abc -> 400 (expected 400)
+     {"error":{"code":"INVALID_ID","message":"Movie id must be a positive integer"}}
+PASS 6 | POST /movies -> 201 (expected 201) Location: /movies/4
+     {"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016}
+PASS 7 | POST /movies -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"director","message":"director is required"}]}}
+PASS 8 | POST /movies -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"year","message":"year must be a number"}]}}
+PASS 9 | POST /movies -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"rating","message":"rating is not allowed"}]}}
+PASS 10 | POST /movies -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"title","message":"title is not allowed to be empty"},{"field":"director","message":"director is required"},{"field":"year","message":"year must be greater than or equal to 1888"}]}}
+PASS 11 | PUT /movies/2 -> 200 (expected 200)
+     {"id":2,"title":"The Matrix Reloaded","director":"The Wachowskis","year":2003}
+PASS 12 | PUT /movies/2 -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"director","message":"director is required"}]}}
+PASS 13 | PUT /movies/999 -> 404 (expected 404)
+     {"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+PASS 14 | PATCH /movies/1 -> 200 (expected 200)
+     {"id":1,"title":"Inception","director":"Christopher Nolan","year":2011}
+PASS 15 | PATCH /movies/1 -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"body","message":"value must have at least 1 key"}]}}
+PASS 16 | PATCH /movies/1 -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"rating","message":"rating is not allowed"}]}}
+PASS 17 | PATCH /movies/1 -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"director","message":"director is not allowed to be empty"}]}}
+PASS 18 | DELETE /movies/3 -> 204 (expected 204)
+     (empty body)
+PASS 19 | DELETE /movies/3 -> 404 (expected 404)
+     {"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+PASS 20 | GET /movies?minYear=2010&sortBy=title -> 200 (expected 200)
+     [{"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016},{"id":1,"title":"Inception","director":"Christopher Nolan","year":2011}]
+PASS 21 | GET /movies?sortBy=rating -> 400 (expected 400)
+     {"error":{"code":"INVALID_QUERY_PARAMETER","message":"Query parameters are invalid","details":["sortBy must be one of: id, year, title"]}}
+PASS 22 | GET /actors -> 404 (expected 404)
+     {"error":{"code":"ROUTE_NOT_FOUND","message":"The requested route does not exist"}}
+
+22/22 passed
+
+=== Extra edge cases (Joi + error handling) ===
+PASS 6 Invalid Movie ID (0) | GET /movies/0 -> 400 (expected 400)
+     {"error":{"code":"INVALID_ID","message":"Movie id must be a positive integer"}}
+--
+PASS 12 POST no body | POST /movies -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"title","message":"title is required"},{"field":"director","message":"director is required"},{"field":"year","message":"year is required"}]}}
+PASS 13 POST array body | POST /movies -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"body","message":"value must be of type object"}]}}
+PASS 14 POST title 256 chars | POST /movies -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"title","message":"title length must be less than or equal to 255 characters long"}]}}
+PASS 15 POST title 255 chars | POST /movies -> 201 (expected 201) Location: /movies/5
+     {"id":5,"title":"BBBBBBBBBBBBBBBBBBBB...(255 chars)","director":"X","year":2000}
+PASS 16 POST broken JSON | POST /movies -> 400 (expected 400)
+     {"error":{"code":"INVALID_JSON","message":"Request body is not valid JSON"}}
+--
+PASS 19 PUT invalid id | PUT /movies/abc -> 400 (expected 400)
+     {"error":{"code":"INVALID_ID","message":"Movie id must be a positive integer"}}
+
+=== Database stopped ===
+GET /health/database -> 503 {"error":{"code":"DATABASE_UNAVAILABLE","message":"The database is not available"}}
+GET /movies          -> 503 {"error":{"code":"DATABASE_UNAVAILABLE","message":"The database is not available"}}
