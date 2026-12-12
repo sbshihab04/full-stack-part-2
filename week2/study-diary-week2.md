@@ -321,6 +321,17 @@ PATCH /movies/1
 
 ![Simple logger output in the VS Code terminal](movie-api/screenshots/05-simple-logger-terminal.png)
 
+**Morgan on my laptop.** I stopped the simple logger with Ctrl + C, started `node app.js` (Morgan) and sent four requests. The same terminal shows both loggers, so the difference is easy to see: Morgan also prints the status code (coloured), the response time and the response size.
+
+```text
+GET /movies 200 2.073 ms - 299
+GET /movies/999 404 17.949 ms - 64
+POST /movies 201 21.963 ms - 55
+POST /movies 400 0.564 ms - 169
+```
+
+![Simple logger and then Morgan in the VS Code terminal](movie-api/screenshots/08-morgan-terminal.png)
+
 **Morgan** (`node app.js`, full run of all 26 requests in `requests.http`, also saved in `test-evidence.txt`). Every line shows method, URL, status code, response time and response size:
 
 ```text
