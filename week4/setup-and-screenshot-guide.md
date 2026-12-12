@@ -91,7 +91,7 @@ Dekhbe: id 1 Inception 2011, id 2 The Matrix Reloaded, id 3 nai, id 4 Arrival, i
 
 1. VS Code terminal e **Ctrl + C** (server bondho).
 2. Abar likho `node app.js` → Enter.
-3. `requests.http` er shesh e **27. After restarting Express** → Send Request → 200, Arrival.
+3. `requests.http` er shesh e **27. After restarting Express** → Send Request → 200, Arrival dekhabe.
 4. **Screenshot 7:** terminal (Ctrl + C er por abar `Movie API running…`) + dane 200 Arrival response, eksathe → `07-persistence-restart.png`
 
 ## H. Sesh

@@ -52,7 +52,7 @@
 
 **What stayed the same in the REST API?** The URLs, the HTTP methods, the JSON shape of a movie (id, title, director, year), the status codes (200, 201, 204, 400, 404), the validation with validateMovie() and the error format { error: { code, message, details } }. Only the inside of the route handlers changed: array methods became SQL. (One small change: the course table uses director instead of my Week 2 genre, so I followed the course spec.)
 
-**What proved that the data was persistent?** I created Arrival with POST /movies (id 4), saw the row in pgAdmin, stopped Express with Ctrl + C and started it again. GET /movies/4 still returned Arrival with 200. In Weeks 1–3 a movie created with POST was always gone after a restart.
+**What proved that the data was persistent?** I created Arrival with POST /movies (id 5), saw the row in pgAdmin, stopped Express with Ctrl + C and started it again. GET /movies?director=villeneuve still returned Arrival (id 5) with 200. In Weeks 1–3 a movie created with POST was always gone after a restart.
 
 ## Exercises, relevant code, explanations and screenshots
 
@@ -62,7 +62,7 @@ AI-assisted coding was allowed this week. I used an AI assistant to help turn my
 
 ### Task 2: Local PostgreSQL environment
 
-I installed PostgreSQL Server, pgAdmin 4 and the command-line tools with the EDB installer for Windows. Settings: user postgres, server localhost. The installer suggested port 5433 instead of the normal 5432, because port 5432 was already in use on my laptop, so my server runs on 5433. The installer asks for the password of the postgres database user; pgAdmin can also ask for a master password, which only protects the passwords saved inside pgAdmin. Neither password is in this diary or in any screenshot. In pgAdmin I could expand Servers → PostgreSQL → Databases, Login/Group Roles and Tablespaces, then I created the database backend_course and opened the Query Tool for it.
+I installed PostgreSQL 19 Server, pgAdmin 4 and the command-line tools with the EDB installer for Windows. Settings: user postgres, server localhost. The installer suggested port 5433 instead of the normal 5432, because port 5432 was already in use on my laptop, so my server runs on 5433. The installer asks for the password of the postgres database user; pgAdmin can also ask for a master password, which only protects the passwords saved inside pgAdmin. Neither password is in this diary or in any screenshot. In pgAdmin I could expand Servers → PostgreSQL → Databases, Login/Group Roles and Tablespaces, then I created the database backend_course and opened the Query Tool for it.
 
 ### Task 3: Table and SQL operations
 
@@ -229,7 +229,7 @@ requests.http has 27 requests. I ran database.sql, started the server and ran th
 | GET all | GET /movies | 200, array of 3 rows |
 | GET existing / missing | GET /movies/1, /movies/999 | 200 / 404 |
 | Invalid id | GET /movies/abc | 400 INVALID_ID |
-| POST valid / invalid | Arrival / empty title, year as text | 201 id 4 / 400 |
+| POST valid / invalid | Arrival / empty title, year as text | 201 id 5 / 400 |
 | SQL injection as data | title "Robert'); DROP TABLE movies; --" | 201, saved as text |
 | PUT complete / incomplete | PUT /movies/2 / without director | 200 / 400 |
 | PATCH one field / empty | {"year": 2011} / {} | 200 / 400 |
@@ -239,27 +239,27 @@ requests.http has 27 requests. I ran database.sql, started the server and ran th
 | Filter | ?director=nolan, ?year=2016, ?minYear=2010 | 200, correct rows |
 | Sort | ?sortBy=year, ?sortBy=title | 200, correct order |
 | Invalid query | ?sortBy=rating, ?year=abc | 400 |
-| After restart | GET /movies/4 | 200, Arrival |
+| After restart | GET /movies?director=villeneuve | 200, Arrival |
 
 Screenshots from my laptop (VS Code REST Client):
 
-![POST /movies returns 201 Created; PostgreSQL generated id 4.](movie-api/screenshots/04-post-201.png)
-*Screenshot 4. POST /movies returns 201 Created; PostgreSQL generated id 4.*
+![POST /movies returns 201 Created; PostgreSQL generated the id (5 on my run, see below).](movie-api/screenshots/04-post-201.png)
+*Screenshot 4. POST /movies returns 201 Created; PostgreSQL generated the id (5 on my run, see below).*
 
 ![PUT without director is rejected with 400 VALIDATION_ERROR before any SQL runs.](movie-api/screenshots/05-put-incomplete-400.png)
 *Screenshot 5. PUT without director is rejected with 400 VALIDATION_ERROR before any SQL runs.*
 
-After POST, PUT, PATCH and DELETE I checked the table in pgAdmin. Arrival (id 4) is there, The Matrix was replaced, Inception has the year 2011, and Parasite (id 3) is gone:
+After POST, PUT, PATCH and DELETE I checked the table in pgAdmin. Arrival (id 5) is there, The Matrix was replaced, Inception has the year 2011, and Parasite (id 3) is gone:
 
 ![SELECT * FROM movies in pgAdmin: the changes made through the API are real rows in PostgreSQL.](movie-api/screenshots/06-pgadmin-after-api.png)
 *Screenshot 6. SELECT * FROM movies in pgAdmin: the changes made through the API are real rows in PostgreSQL.*
 
 ### Persistence proof
 
-1) POST /movies created Arrival (id 4). 2) I saw the row in pgAdmin. 3) I stopped Express with Ctrl + C. 4) I started it again with node app.js. 5) GET /movies/4 still returned Arrival with 200 OK.
+1) POST /movies created Arrival (id 5). 2) I saw the row in pgAdmin. 3) I stopped Express with Ctrl + C. 4) I started it again with node app.js. 5) GET /movies?director=villeneuve still returned Arrival with 200 OK.
 
-![Express stopped and restarted in the terminal; GET /movies/4 still returns Arrival from PostgreSQL.](movie-api/screenshots/07-persistence-restart.png)
-*Screenshot 7. Express stopped and restarted in the terminal; GET /movies/4 still returns Arrival from PostgreSQL.*
+![Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns Arrival from PostgreSQL.](movie-api/screenshots/07-persistence-restart.png)
+*Screenshot 7. Express stopped and restarted in the terminal; GET /movies?director=villeneuve still returns Arrival from PostgreSQL.*
 
 ### What I learned
 
