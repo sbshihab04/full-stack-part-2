@@ -1,0 +1,188 @@
+Week 3 FastAPI Movie API - test run (2026-12-12), fresh server start, run top to bottom.
+Tools: curl against uvicorn main:app. Representative cases were repeated in Swagger UI (/docs), see screenshots/.
+
+### 1. Root
+> -X GET /
+{"message":"Hello from FastAPI"}
+--> HTTP 200
+
+### 2. GET all
+> -X GET /movies
+[{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"The Godfather","year":1972,"genre":"Crime"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"}]
+--> HTTP 200
+
+### 3. GET existing (id 1) -> 200
+> -X GET /movies/1
+{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"}
+--> HTTP 200
+
+### 4. GET missing (id 999) -> 404
+> -X GET /movies/999
+{"detail":"Movie not found"}
+--> HTTP 404
+
+### 5. GET non-integer id (abc) -> 422
+> -X GET /movies/abc
+{"detail":[{"type":"int_parsing","loc":["path","movie_id"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}
+--> HTTP 422
+
+### 6. POST valid -> 201
+> -X POST /movies -H Content-Type: application/json -d {"title":"Arrival","year":2016,"genre":"Sci-Fi"}
+{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}
+--> HTTP 201
+
+### 7. POST invalid year 'not a year' -> 422
+> -X POST /movies -H Content-Type: application/json -d {"title":"Arrival","year":"not a year","genre":"Sci-Fi"}
+{"detail":[{"type":"int_parsing","loc":["body","year"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"not a year"}]}
+--> HTTP 422
+
+### 8. POST blank title + missing genre -> 422 (two errors)
+> -X POST /movies -H Content-Type: application/json -d {"title":"   ","year":2016}
+{"detail":[{"type":"string_too_short","loc":["body","title"],"msg":"String should have at least 1 character","input":"   ","ctx":{"min_length":1}},{"type":"missing","loc":["body","genre"],"msg":"Field required","input":{"title":"   ","year":2016}}]}
+--> HTTP 422
+
+### 9. POST year out of range -> 422
+> -X POST /movies -H Content-Type: application/json -d {"title":"Old","year":1500,"genre":"Drama"}
+{"detail":[{"type":"greater_than_equal","loc":["body","year"],"msg":"Input should be greater than or equal to 1888","input":1500,"ctx":{"ge":1888}}]}
+--> HTTP 422
+
+### 10. POST broken JSON -> 422
+> -X POST /movies -H Content-Type: application/json -d {"title": "Arrival",
+{"detail":[{"type":"json_invalid","loc":["body",20],"msg":"JSON decode error","input":{},"ctx":{"error":"Expecting property name enclosed in double quotes"}}]}
+--> HTTP 422
+
+### 11. POST year as string "2013" -> 201 (Pydantic lax mode converts it)
+> -X POST /movies -H Content-Type: application/json -d {"title":"Her","year":"2013","genre":"Drama"}
+{"id":7,"title":"Her","year":2013,"genre":"Drama"}
+--> HTTP 201
+
+### 12. GET all after POST
+> -X GET /movies
+[{"id":1,"title":"Inception","year":2010,"genre":"Sci-Fi"},{"id":2,"title":"The Matrix","year":1999,"genre":"Sci-Fi"},{"id":3,"title":"Parasite","year":2019,"genre":"Thriller"},{"id":4,"title":"The Godfather","year":1972,"genre":"Crime"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"},{"id":7,"title":"Her","year":2013,"genre":"Drama"}]
+--> HTTP 200
+
+### 13. PUT complete (id 2) -> 200, id kept
+> -X PUT /movies/2 -H Content-Type: application/json -d {"title":"The Matrix Reloaded","year":2003,"genre":"Action"}
+{"id":2,"title":"The Matrix Reloaded","year":2003,"genre":"Action"}
+--> HTTP 200
+
+### 14. PUT missing genre -> 422
+> -X PUT /movies/2 -H Content-Type: application/json -d {"title":"The Matrix","year":1999}
+{"detail":[{"type":"missing","loc":["body","genre"],"msg":"Field required","input":{"title":"The Matrix","year":1999}}]}
+--> HTTP 422
+
+### 15. PUT missing id 999 -> 404
+> -X PUT /movies/999 -H Content-Type: application/json -d {"title":"X","year":2000,"genre":"Drama"}
+{"detail":"Movie not found"}
+--> HTTP 404
+
+### 16. PATCH only year (id 1) -> 200, title/genre unchanged
+> -X PATCH /movies/1 -H Content-Type: application/json -d {"year":2011}
+{"id":1,"title":"Inception","year":2011,"genre":"Sci-Fi"}
+--> HTTP 200
+
+### 17. PATCH invalid year -> 422
+> -X PATCH /movies/1 -H Content-Type: application/json -d {"year":"abc"}
+{"detail":[{"type":"int_parsing","loc":["body","year"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}
+--> HTTP 422
+
+### 18. PATCH title null -> 422
+> -X PATCH /movies/1 -H Content-Type: application/json -d {"title":null}
+{"detail":[{"type":"value_error","loc":["body"],"msg":"Value error, title cannot be null","input":{"title":null},"ctx":{"error":{}}}]}
+--> HTTP 422
+
+### 19. PATCH missing id 999 -> 404
+> -X PATCH /movies/999 -H Content-Type: application/json -d {"year":2000}
+{"detail":"Movie not found"}
+--> HTTP 404
+
+### 20. DELETE id 3 -> 204, empty body
+> -X DELETE /movies/3
+
+--> HTTP 204
+
+### 21. GET deleted id 3 -> 404
+> -X GET /movies/3
+{"detail":"Movie not found"}
+--> HTTP 404
+
+### 22. DELETE id 3 again -> 404
+> -X DELETE /movies/3
+{"detail":"Movie not found"}
+--> HTTP 404
+
+### 23. Query genre=sci-fi (case-insensitive)
+> -X GET /movies?genre=sci-fi
+[{"id":1,"title":"Inception","year":2011,"genre":"Sci-Fi"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+--> HTTP 200
+
+### 24. Query min_year=2010
+> -X GET /movies?min_year=2010
+[{"id":1,"title":"Inception","year":2011,"genre":"Sci-Fi"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"},{"id":7,"title":"Her","year":2013,"genre":"Drama"}]
+--> HTTP 200
+
+### 25. Query min_year=abc -> 422
+> -X GET /movies?min_year=abc
+{"detail":[{"type":"int_parsing","loc":["query","min_year"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"abc"}]}
+--> HTTP 422
+
+### 26. Query sort=year
+> -X GET /movies?sort=year
+[{"id":4,"title":"The Godfather","year":1972,"genre":"Crime"},{"id":2,"title":"The Matrix Reloaded","year":2003,"genre":"Action"},{"id":1,"title":"Inception","year":2011,"genre":"Sci-Fi"},{"id":7,"title":"Her","year":2013,"genre":"Drama"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"},{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"}]
+--> HTTP 200
+
+### 27. Query sort=rating -> 422
+> -X GET /movies?sort=rating
+{"detail":[{"type":"literal_error","loc":["query","sort"],"msg":"Input should be 'year' or 'title'","input":"rating","ctx":{"expected":"'year' or 'title'"}}]}
+--> HTTP 422
+
+### 28. Query genre=sci-fi&min_year=2000&sort=title
+> -X GET /movies?genre=sci-fi&min_year=2000&sort=title
+[{"id":6,"title":"Arrival","year":2016,"genre":"Sci-Fi"},{"id":1,"title":"Inception","year":2011,"genre":"Sci-Fi"},{"id":5,"title":"Interstellar","year":2014,"genre":"Sci-Fi"}]
+--> HTTP 200
+
+### 29. POST after delete gets a new id (max + 1)
+> -X POST /movies -H Content-Type: application/json -d {"title":"Dune","year":2021,"genre":"Sci-Fi"}
+{"id":8,"title":"Dune","year":2021,"genre":"Sci-Fi"}
+--> HTTP 201
+
+### 30. Unknown route -> 404
+> -X GET /series
+{"detail":"Not Found"}
+--> HTTP 404
+
+=== Uvicorn terminal log ===
+INFO:     Started server process [682]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:55530 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55542 - "GET /movies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55544 - "GET /movies/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55548 - "GET /movies/999 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55560 - "GET /movies/abc HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55572 - "POST /movies HTTP/1.1" 201 Created
+INFO:     127.0.0.1:55578 - "POST /movies HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55582 - "POST /movies HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55590 - "POST /movies HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55598 - "POST /movies HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55608 - "POST /movies HTTP/1.1" 201 Created
+INFO:     127.0.0.1:55616 - "GET /movies HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55632 - "PUT /movies/2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55644 - "PUT /movies/2 HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55656 - "PUT /movies/999 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55668 - "PATCH /movies/1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55680 - "PATCH /movies/1 HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55686 - "PATCH /movies/1 HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55702 - "PATCH /movies/999 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55706 - "DELETE /movies/3 HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55710 - "GET /movies/3 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55720 - "DELETE /movies/3 HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55726 - "GET /movies?genre=sci-fi HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55738 - "GET /movies?min_year=2010 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55752 - "GET /movies?min_year=abc HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55758 - "GET /movies?sort=year HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55770 - "GET /movies?sort=rating HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:55778 - "GET /movies?genre=sci-fi&min_year=2000&sort=title HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55784 - "POST /movies HTTP/1.1" 201 Created
+INFO:     127.0.0.1:55798 - "GET /series HTTP/1.1" 404 Not Found
