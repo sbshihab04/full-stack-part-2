@@ -1,0 +1,89 @@
+Week 6 test evidence – run in the cloud test environment against a real PostgreSQL 16
+(the person's own laptop runs PostgreSQL on port 5433; the code is the same).
+Database reset first: users.sql (empty users table) + database.sql (movies 1-3).
+Tokens are shortened to '...(hidden)' and hashes to 29 characters on purpose.
+
+=== Week 6 required tests + extras ===
+PASS 1 Register new user | POST /auth/register -> 201 (expected 201)
+     {"id":1,"email":"joe@example.com","role":"user","createdAt":"2026-12-12T17:05:33.218Z"}
+PASS 2 Register same user again | POST /auth/register -> 409 (expected 409)
+     {"error":{"code":"EMAIL_ALREADY_EXISTS","message":"A user with this email already exists"}}
+PASS 3 Register same email, other case | POST /auth/register -> 409 (expected 409)
+     {"error":{"code":"EMAIL_ALREADY_EXISTS","message":"A user with this email already exists"}}
+PASS 4 Register future admin | POST /auth/register -> 201 (expected 201)
+     {"id":2,"email":"admin@example.com","role":"user","createdAt":"2026-12-12T17:05:33.331Z"}
+PASS 5 Invalid registration (Joi) | POST /auth/register -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Registration data is invalid","details":[{"field":"email","message":"email must be a valid email"},{"field":"password","message":"password length must be at least 8 characters long"},{"field":"role","message":"role is not allowed"}]}}
+PASS 6 Register without body | POST /auth/register -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Registration data is invalid","details":[{"field":"email","message":"email is required"},{"field":"password","message":"password is required"}]}}
+--- PostgreSQL: users table after registration (hash shortened) ---
+ id |       email       |          password_hash           | len | role 
+----+-------------------+----------------------------------+-----+------
+  1 | joe@example.com   | $2b$10$FahCDn9GoXyhumkhYf6fye... |  60 | user
+  2 | admin@example.com | $2b$10$06CQQwTlgLps4upGcz0mLe... |  60 | user
+(2 rows)
+PASS 7 Login admin BEFORE role change | POST /auth/login -> 200 (expected 200)
+     {"token":"eyJhbGciOiJIUzI1NiIsInR5...(hidden)"}
+     old token payload: {"id":2,"email":"admin@example.com","role":"user","iat":1797095133,"exp":1797098733}
+--- make-admin.sql ---
+UPDATE 1
+ id |       email       | role  
+----+-------------------+-------
+  1 | joe@example.com   | user
+  2 | admin@example.com | admin
+(2 rows)
+PASS 8 Login user, correct password | POST /auth/login -> 200 (expected 200)
+     {"token":"eyJhbGciOiJIUzI1NiIsInR5...(hidden)"}
+PASS 9 Login admin, correct password | POST /auth/login -> 200 (expected 200)
+     {"token":"eyJhbGciOiJIUzI1NiIsInR5...(hidden)"}
+     decoded user token payload: {"id":1,"email":"joe@example.com","role":"user","iat":1797095133,"exp":1797098733}  (exp - iat = 3600 s)
+PASS 10 Login wrong password | POST /auth/login -> 401 (expected 401)
+     {"error":{"code":"INVALID_CREDENTIALS","message":"Email or password is incorrect"}}
+PASS 11 Login unknown user | POST /auth/login -> 401 (expected 401)
+     {"error":{"code":"INVALID_CREDENTIALS","message":"Email or password is incorrect"}}
+PASS 12 Login missing password (Joi) | POST /auth/login -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Login data is invalid","details":[{"field":"password","message":"password is required"}]}}
+PASS 13 GET /auth/me user | GET /auth/me (Bearer user) -> 200 (expected 200)
+     {"id":1,"email":"joe@example.com","role":"user","createdAt":"2026-12-12T17:05:33.218Z"}
+PASS 14 GET /auth/me without token | GET /auth/me -> 401 (expected 401)
+     {"error":{"code":"AUTHENTICATION_REQUIRED","message":"A Bearer token is required"}}
+PASS 15 Public GET all, no token | GET /movies -> 200 (expected 200)
+     [{"id":1,"title":"Inception","director":"Christopher Nolan","year":2010},{"id":2,"title":"The Matrix","director":"The Wachowskis","year":1999},{"id":3,"title":"Parasite","director":"Bong Joon-ho","year":2019}]
+PASS 16 Public GET one, no token | GET /movies/1 -> 200 (expected 200)
+     {"id":1,"title":"Inception","director":"Christopher Nolan","year":2010}
+PASS 17 POST without token | POST /movies -> 401 (expected 401)
+     {"error":{"code":"AUTHENTICATION_REQUIRED","message":"A Bearer token is required"}}
+PASS 18 POST with fake token | POST /movies (Bearer fake) -> 401 (expected 401)
+     {"error":{"code":"INVALID_TOKEN","message":"The token is invalid"}}
+PASS 19 POST with 'Basic' scheme instead of Bearer | POST /movies -> 401 (expected 401)
+     {"error":{"code":"AUTHENTICATION_REQUIRED","message":"A Bearer token is required"}}
+PASS 20 DELETE with token signed by another secret | DELETE /movies/1 (Bearer forged admin) -> 401 (expected 401)
+     {"error":{"code":"INVALID_TOKEN","message":"The token is invalid"}}
+PASS 21 POST with expired token | POST /movies (Bearer expired) -> 401 (expected 401)
+     {"error":{"code":"TOKEN_EXPIRED","message":"The token has expired, log in again"}}
+PASS 22 POST with user token | POST /movies (Bearer user) -> 201 (expected 201)
+     {"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2016}  Location: /movies/4
+PASS 23 POST user token, invalid body | POST /movies (Bearer user) -> 400 (expected 400)
+     {"error":{"code":"VALIDATION_ERROR","message":"Movie data is invalid","details":[{"field":"title","message":"title is not allowed to be empty"},{"field":"director","message":"director is required"},{"field":"year","message":"year must be a number"}]}}
+PASS 24 PATCH without token | PATCH /movies/4 -> 401 (expected 401)
+     {"error":{"code":"AUTHENTICATION_REQUIRED","message":"A Bearer token is required"}}
+PASS 25 PATCH with user token | PATCH /movies/4 (Bearer user) -> 200 (expected 200)
+     {"id":4,"title":"Arrival","director":"Denis Villeneuve","year":2017}
+PASS 26 PUT with user token | PUT /movies/2 (Bearer user) -> 200 (expected 200)
+     {"id":2,"title":"The Matrix Reloaded","director":"The Wachowskis","year":2003}
+PASS 27 DELETE without token | DELETE /movies/4 -> 401 (expected 401)
+     {"error":{"code":"AUTHENTICATION_REQUIRED","message":"A Bearer token is required"}}
+PASS 28 DELETE with user token | DELETE /movies/4 (Bearer user) -> 403 (expected 403)
+     {"error":{"code":"FORBIDDEN","message":"This operation requires role: admin"}}
+PASS 29 DELETE with OLD admin token (role user inside) | DELETE /movies/4 (Bearer old token) -> 403 (expected 403)
+     {"error":{"code":"FORBIDDEN","message":"This operation requires role: admin"}}
+PASS 30 DELETE with admin token | DELETE /movies/4 (Bearer admin) -> 204 (expected 204)
+     (empty body)
+PASS 31 GET deleted movie | GET /movies/4 -> 404 (expected 404)
+     {"error":{"code":"MOVIE_NOT_FOUND","message":"Movie not found"}}
+PASS 32 GET /auth/me admin | GET /auth/me (Bearer admin) -> 200 (expected 200)
+     {"id":2,"email":"admin@example.com","role":"admin","createdAt":"2026-12-12T17:05:33.331Z"}
+PASS 33 Unknown route still 404 | GET /nothing -> 404 (expected 404)
+     {"error":{"code":"ROUTE_NOT_FOUND","message":"The requested route does not exist"}}
+
+33/33 passed

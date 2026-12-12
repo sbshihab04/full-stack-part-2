@@ -1,0 +1,204 @@
+# Week 6 Movie API tests: authentication + authorization (VS Code REST Client)
+# Pipeline: Request -> authenticate -> authorize -> validation -> Controller -> Model -> PostgreSQL
+#
+# Access rules:  GET public | POST, PUT, PATCH logged-in user | DELETE admin only
+#
+# Before running from top to bottom:
+#   1. run database.sql in pgAdmin (resets movies to ids 1-3)
+#   2. run users.sql in pgAdmin ONCE (creates the users table)
+#   3. npm start
+# Test users (only for local testing, not real passwords):
+#   joe@example.com   / mySecret123     -> role user
+#   admin@example.com / adminSecret123  -> role admin after make-admin.sql (step 4)
+
+@baseUrl = http://localhost:3001
+
+########## 1. REGISTER ##########
+
+### 1. Register a new user -> 201, user WITHOUT password / password_hash, role "user"
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### 2. Register the same user again -> 409 EMAIL_ALREADY_EXISTS
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### 3. Register the future admin -> 201 (role is still "user")
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "adminSecret123"
+}
+
+### 4. Invalid registration (Joi) -> 400: bad email, short password, "role" not allowed
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "password": "123",
+  "role": "admin"
+}
+
+# ---> NOW run make-admin.sql in pgAdmin (admin@example.com -> role admin),
+#      then check the users table: password_hash starts with $2b$10$
+
+########## 2. LOGIN ##########
+
+### 5. Login as user, correct password -> 200 { "token": "eyJ..." }
+# @name userLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### 6. Login as admin (after make-admin.sql) -> 200 { "token": "eyJ..." }
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "adminSecret123"
+}
+
+### Read the tokens from the two login responses
+@userToken = {{userLogin.response.body.$.token}}
+@adminToken = {{adminLogin.response.body.$.token}}
+
+### 7. Login with incorrect password -> 401 INVALID_CREDENTIALS
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "wrongPassword"
+}
+
+### 8. Login with unknown user -> 401 INVALID_CREDENTIALS (same answer as test 7)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "mySecret123"
+}
+
+### 9. GET /auth/me with user token -> 200 { id, email, role: "user", createdAt }
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{userToken}}
+
+########## 3. PUBLIC ROUTES (no token) ##########
+
+### 10. GET all Movies without token -> 200
+GET {{baseUrl}}/movies
+
+### 11. GET one Movie without token -> 200
+GET {{baseUrl}}/movies/1
+
+########## 4. AUTHENTICATED ROUTES (any logged-in user) ##########
+
+### 12. POST without token -> 401 AUTHENTICATION_REQUIRED
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "director": "Denis Villeneuve",
+  "year": 2016
+}
+
+### 13. POST with a fake token -> 401 INVALID_TOKEN
+POST {{baseUrl}}/movies
+Authorization: Bearer this.is.not-a-real-token
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "director": "Denis Villeneuve",
+  "year": 2016
+}
+
+### 14. POST with user token -> 201 + Location: /movies/4
+POST {{baseUrl}}/movies
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "director": "Denis Villeneuve",
+  "year": 2016
+}
+
+### 15. POST with user token but invalid body -> 400 (authenticate passed, Joi stops it)
+POST {{baseUrl}}/movies
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "",
+  "year": "2016"
+}
+
+### 16. PATCH without token -> 401
+PATCH {{baseUrl}}/movies/4
+Content-Type: application/json
+
+{
+  "year": 2017
+}
+
+### 17. PATCH with user token -> 200
+PATCH {{baseUrl}}/movies/4
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "year": 2017
+}
+
+### 18. PUT with user token -> 200
+PUT {{baseUrl}}/movies/2
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "The Matrix Reloaded",
+  "director": "The Wachowskis",
+  "year": 2003
+}
+
+########## 5. ADMIN-ONLY ROUTE (DELETE) ##########
+
+### 19. DELETE without token -> 401
+DELETE {{baseUrl}}/movies/4
+
+### 20. DELETE with user token -> 403 FORBIDDEN (logged in, but role is "user")
+DELETE {{baseUrl}}/movies/4
+Authorization: Bearer {{userToken}}
+
+### 21. DELETE with admin token -> 204 No Content
+DELETE {{baseUrl}}/movies/4
+Authorization: Bearer {{adminToken}}
+
+### 22. GET the deleted Movie -> 404 MOVIE_NOT_FOUND
+GET {{baseUrl}}/movies/4
+
+### 23. GET /auth/me with admin token -> 200, role "admin"
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{adminToken}}
