@@ -201,6 +201,7 @@ Query parameter, valid and invalid value:
 - **The same thing happens for path and query parameters.** `/movies/abc` and `?min_year=abc` are rejected because of the `int` type hint. In Express I had to convert `req.params.id` with `Number()` myself.
 - **Pydantic is a little more relaxed than my Express validation.** `"year": "2013"` (a number inside a string) was accepted and saved as the integer 2013, because Pydantic converts it by default ("lax mode"). My Express code rejected that. `"not a year"` is still rejected, because it cannot be converted.
 - **The error format is different from Week 2.** In Express I designed my own `{ "error": { "code", "message", "details" } }` shape. FastAPI uses its own standard shape. It is less customised, but I got it without writing any code.
+- **Broken JSON is a different error.** When I first forgot the quotes around `not a year`, the body was not valid JSON at all and FastAPI answered 422 with `json_invalid` ("JSON decode error"). With quotes it was valid JSON with a wrong type, and the error became `int_parsing` for `year`.
 - **Unknown routes** return `404 {"detail": "Not Found"}` automatically. In Express I needed my own catch-all middleware for this.
 
 ---
@@ -254,23 +255,23 @@ HTTP methods, status codes, resources, path and query parameters, JSON and the i
 
 ## 6. Reflection: Express vs FastAPI (Task 7)
 
-**Which implementation was easier to read?**  
-FastAPI. Each route is short and the function signature already tells me everything: the path, which parameters come from the URL, which model is expected in the body and what is returned. The FastAPI file is about 170 lines and the Express file about 300, mostly because the validation code is gone.
+**Which implementation did I find easier to read?**  
+FastAPI. When I open `main.py`, each route is only a few lines and the function signature already says everything: the path, that `movie_id` is an `int`, which model the body must match and what comes back. My Express `app.js` is about 300 lines and the FastAPI file about 170. The difference is almost all the validation code that I no longer need.
 
-**Which was easier to write?**  
-Express felt more natural at first because I already knew it from Weeks 1 and 2, and JavaScript is the language I am more used to. FastAPI was easier once I understood decorators and type hints, but things like `Annotated`, `Literal` and `model_dump(exclude_unset=True)` were new and I had to look them up.
+**Which implementation did I find easier to write?**  
+Express, at least for now. I have used JavaScript and Express for two weeks, so `req`, `res` and `res.status(404).json(...)` feel natural to me. In FastAPI some things were new and I had to stop and look them up, for example decorators, `Annotated`, `Literal` and `model_dump(exclude_unset=True)`. Once I understood them, adding a route was actually faster than in Express.
 
 **What did I like about FastAPI?**  
-That validation and documentation come almost for free. Writing `year: int` was enough to reject `"not a year"`, and Swagger UI was ready without any extra work. Path and query parameters are also converted to the right type automatically.
+That so much comes for free. Writing `year: int` was enough to reject `"not a year"` with a clear message, and `movie_id: int` made `/movies/abc` fail without any code from me. Setup was also smooth this time: Python 3.14.2 was already installed, and `.venv\Scripts\Activate.ps1` worked straight away because I had already fixed the PowerShell execution policy in Week 1, when it blocked `npm`.
 
 **What did I prefer in Express?**  
-I had full control over the responses. In Week 2 I designed my own error format with a code, message and details, and I could use 400 for validation errors. Express is also very explicit: `req` and `res` show exactly what is happening, and middleware such as Morgan is easy to plug in.
+Control. In Week 2 I designed my own error format with `code`, `message` and `details`, and I could decide to use 400 for bad input. FastAPI always answers 422 with its own `detail` list, and changing that needs extra work. Express is also very explicit, so I can see exactly what happens to each request, and plugging in middleware like Morgan was easy.
 
-**Did automatic validation with Pydantic make development easier?**  
-Yes. In Week 2 `validateMovie()` with the `partial` flag was one of the hardest and longest parts. With Pydantic I only needed two models, `MovieCreate` and `MovieUpdate`, and the error messages are clear and list every problem at once. One thing to be careful about: Pydantic accepted `"2013"` as a year by converting it, which my Express code did not allow.
+**Did automatic validation with Pydantic make development easier? Why or why not?**  
+Yes, clearly. In Week 2, `validateMovie()` with the `partial` flag for PATCH was one of the longest and most error-prone parts. In FastAPI I wrote two small models, `MovieCreate` and `MovieUpdate`, and that was it. The errors are also better, because they list every problem at once and say exactly where it is (`"loc": ["body", "year"]`). One surprise was that Pydantic accepted `"2013"` as a year by converting it, which my Express code would have rejected, so automatic does not mean the same rules.
 
 **What did I think about the automatic Swagger UI?**  
-It was very useful. I could test every endpoint in the browser without writing a `requests.http` file or using Postman, and it shows the expected body and possible responses. It also works as documentation for anyone else who uses the API.
+It was the part I liked most. In Weeks 1 and 2 I had to write every test in `requests.http` or set it up in Postman. This week I just opened `/docs`, clicked "Try it out" and tested all routes, including the error cases. It also caught a mistake of mine: the first time I typed `not a year` into the POST body without quotes and got a 422 "JSON decode error" instead of the validation error I expected. After adding the quotes I got the real `int_parsing` error. That showed me the difference between broken JSON and valid JSON with wrong data.
 
-**Which would I choose for a small new REST API today?**  
-FastAPI, because validation, type conversion and documentation come built in, so I would write less code and make fewer mistakes. If the project were part of a JavaScript project, for example together with a React frontend, I might choose Express to keep one language.
+**If I had to start a small new REST API today, which would I choose?**  
+FastAPI. For a small API, built-in validation, type conversion and documentation save a lot of code and testing time, and the code is easier to read later. I would still pick Express if the project were already JavaScript, for example next to a React frontend, so that the whole project uses one language.
