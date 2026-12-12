@@ -1,0 +1,168 @@
+# Week 4 Movie API tests (VS Code REST Client) – data comes from PostgreSQL
+# Before running from top to bottom: run database.sql in pgAdmin
+# (resets the table to the 3 seed movies, ids 1-3), then start the server
+# with "node app.js". The new movie from test 6 gets id 4.
+
+@baseUrl = http://localhost:3001
+
+########## 0. DATABASE HEALTH ##########
+
+### 1. Database health -> 200, status "ok" + databaseTime from PostgreSQL
+GET {{baseUrl}}/health/database
+
+########## 1. READ ##########
+
+### 2. Get all movies -> 200, JSON array of 3 rows ordered by id
+GET {{baseUrl}}/movies
+
+### 3. Get one existing movie -> 200, Inception
+GET {{baseUrl}}/movies/1
+
+### 4. Get a missing movie -> 404 MOVIE_NOT_FOUND
+GET {{baseUrl}}/movies/999
+
+### 5. Invalid id -> 400 INVALID_ID (the database is not even asked)
+GET {{baseUrl}}/movies/abc
+
+########## 2. CREATE ##########
+
+### 6. Create a valid movie -> 201, PostgreSQL creates id 4
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "director": "Denis Villeneuve",
+  "year": 2016
+}
+
+### 7. Create an invalid movie -> 400 VALIDATION_ERROR with details
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "",
+  "year": "not a number"
+}
+
+### 8. SQL injection attempt is stored as plain text, the table is fine -> 201
+POST {{baseUrl}}/movies
+Content-Type: application/json
+
+{
+  "title": "Robert'); DROP TABLE movies; --",
+  "director": "Bobby Tables",
+  "year": 2020
+}
+
+########## 3. PUT (full replacement) ##########
+
+### 9. Complete PUT -> 200, all fields replaced, id stays 2
+PUT {{baseUrl}}/movies/2
+Content-Type: application/json
+
+{
+  "title": "The Matrix Reloaded",
+  "director": "The Wachowskis",
+  "year": 2003
+}
+
+### 10. Incomplete PUT (director missing) -> 400 VALIDATION_ERROR
+PUT {{baseUrl}}/movies/2
+Content-Type: application/json
+
+{
+  "title": "The Matrix",
+  "year": 1999
+}
+
+### 11. PUT a missing movie -> 404
+PUT {{baseUrl}}/movies/999
+Content-Type: application/json
+
+{
+  "title": "Nobody",
+  "director": "Nobody",
+  "year": 2000
+}
+
+########## 4. PATCH (partial update) ##########
+
+### 12. PATCH one field -> 200, only year changes, title stays Inception
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "year": 2011
+}
+
+### 13. Empty PATCH -> 400 VALIDATION_ERROR
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{}
+
+### 14. PATCH with an unknown field only -> 400 (not in the allow-list)
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "rating": 10
+}
+
+### 15. PATCH with an invalid value -> 400
+PATCH {{baseUrl}}/movies/1
+Content-Type: application/json
+
+{
+  "director": ""
+}
+
+### 16. PATCH a missing movie -> 404
+PATCH {{baseUrl}}/movies/999
+Content-Type: application/json
+
+{
+  "year": 2000
+}
+
+########## 5. DELETE ##########
+
+### 17. Delete movie 3 -> 204 No Content, empty body
+DELETE {{baseUrl}}/movies/3
+
+### 18. Delete the same movie again -> 404
+DELETE {{baseUrl}}/movies/3
+
+### 19. Get the deleted movie -> 404
+GET {{baseUrl}}/movies/3
+
+########## 6. FILTER AND SORT ##########
+
+### 20. Filter by director (case-insensitive, part of the name) -> 200, Nolan only
+GET {{baseUrl}}/movies?director=nolan
+
+### 21. Filter by exact year -> 200, only 2016 (Arrival)
+GET {{baseUrl}}/movies?year=2016
+
+### 22. Filter by minimum year -> 200, 2010 and newer
+GET {{baseUrl}}/movies?minYear=2010
+
+### 23. Sort by year -> 200, oldest first
+GET {{baseUrl}}/movies?sortBy=year
+
+### 24. Sort by title -> 200, A to Z
+GET {{baseUrl}}/movies?sortBy=title
+
+### 25. Invalid sort column -> 400 (not in the allow-list)
+GET {{baseUrl}}/movies?sortBy=rating
+
+### 26. Invalid year filter -> 400
+GET {{baseUrl}}/movies?year=abc
+
+########## 7. PERSISTENCE ##########
+# Stop the server with Ctrl + C, start it again with "node app.js",
+# then run this request. Arrival (id 4) is still there.
+
+### 27. After restarting Express -> 200, Arrival still exists
+GET {{baseUrl}}/movies/4
