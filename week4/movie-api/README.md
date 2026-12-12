@@ -11,7 +11,8 @@ Fields follow the Week 4 course table: `title`, `director`, `release_year`
 
 1. Create the database `backend_course` in pgAdmin and run `database.sql` in its Query Tool.
 2. Copy `.env.example` to `.env` and put your own PostgreSQL password in `.env`
-   (`.env` is in `.gitignore`, never commit it).
+   (`.env` is in `.gitignore`, never commit it). If PostgreSQL runs on another
+   port (for example 5433), change `PGPORT` in `.env`.
 3. Install and run:
 
 ```powershell

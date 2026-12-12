@@ -62,7 +62,7 @@ AI-assisted coding was allowed this week. I used an AI assistant to help turn my
 
 ### Task 2: Local PostgreSQL environment
 
-I installed PostgreSQL Server, pgAdmin 4 and the command-line tools with the EDB installer for Windows. Settings: user postgres, port 5432, server localhost. The installer asks for the password of the postgres database user; pgAdmin can also ask for a master password, which only protects the passwords saved inside pgAdmin. Neither password is in this diary or in any screenshot. In pgAdmin I could expand Servers → PostgreSQL → Databases, Login/Group Roles and Tablespaces, then I created the database backend_course and opened the Query Tool for it.
+I installed PostgreSQL Server, pgAdmin 4 and the command-line tools with the EDB installer for Windows. Settings: user postgres, server localhost. The installer suggested port 5433 instead of the normal 5432, because port 5432 was already in use on my laptop, so my server runs on 5433. The installer asks for the password of the postgres database user; pgAdmin can also ask for a master password, which only protects the passwords saved inside pgAdmin. Neither password is in this diary or in any screenshot. In pgAdmin I could expand Servers → PostgreSQL → Databases, Login/Group Roles and Tablespaces, then I created the database backend_course and opened the Query Tool for it.
 
 ### Task 3: Table and SQL operations
 
@@ -120,12 +120,12 @@ INSERT INTO movies (title, release_year) VALUES ('No Director', 2020);
 
 ### Task 4: Connecting Express to PostgreSQL
 
-I copied my Week 2 project to week4/movie-api and ran npm install pg dotenv. The real settings are in .env, which is in .gitignore. The repository only has .env.example with a placeholder password:
+I copied my Week 2 project to week4/movie-api and ran npm install pg dotenv. The real settings are in .env, which is in .gitignore. The repository only has .env.example with a placeholder password. In my own .env I changed PGPORT to 5433:
 
 ```env
 PORT=3001
 PGHOST=localhost
-PGPORT=5432
+PGPORT=5432          # my laptop: 5433
 PGDATABASE=backend_course
 PGUSER=postgres
 PGPASSWORD=your_actual_password

@@ -13,7 +13,7 @@ Folder: `C:\Users\sbshi\Full Stack part 2\week4\movie-api` (code ami already rek
 3. Installer e **Next** chapte thako, ei gula kheyal koro:
    - **Select Components:** `PostgreSQL Server`, `pgAdmin 4`, `Command Line Tools` tick thakbe. **Stack Builder er tick tule dao** (lagbe na).
    - **Password:** ekta password dao (duibar). **Eita ekta kagoje/password manager e likhe rakho.** Eitai `postgres` user er password, pore `.env` e lagbe.
-   - **Port:** `5432` jemon ache rakho.
+   - **Port:** je number dekhay (shadharonoto `5432`, kintu `5433` dile **5433-i rakho**) – number ta likhe rakho, `.env` e lagbe.
    - **Locale:** Default rakho.
 4. **Next → Next → Finish.** (Shesh e Stack Builder chalate bolle tick tule Finish.)
 
@@ -56,7 +56,9 @@ Folder: `C:\Users\sbshi\Full Stack part 2\week4\movie-api` (code ami already rek
    npm install
    ```
 
-3. Bame **.env** file kholo → `PGPASSWORD=your_actual_password` er jaygay **tomar PostgreSQL password** likho → **Ctrl + S** → **.env tab ta bondho koro** (screenshot e jeno na ashe).
+3. Bame **.env** file kholo → `PGPASSWORD=your_actual_password` er jaygay **tomar PostgreSQL password** likho 
+   **Port 5433 hole** `PGPORT=5432` ke `PGPORT=5433` koro.
+   → **Ctrl + S** → **.env tab ta bondho koro** (screenshot e jeno na ashe).
 4. Terminal e: `node app.js` → `Movie API running on http://localhost:3001` dekhbe.
 
 ## E. REST Client test + Screenshot 3, 4, 5 (10 min)
