@@ -1,0 +1,46 @@
+### Get all movies
+GET http://localhost:3000/movies
+
+### Get movie by ID
+GET http://localhost:3000/movies/1
+
+### Movie that does not exist
+GET http://localhost:3000/movies/999
+
+### Create a new movie
+POST http://localhost:3000/movies
+Content-Type: application/json
+
+{
+  "title": "Blade Runner",
+  "director": "Ridley Scott",
+  "year": 1982
+}
+
+### Check that the new movie appears
+GET http://localhost:3000/movies
+
+### Invalid movie (missing title and year)
+POST http://localhost:3000/movies
+Content-Type: application/json
+
+{
+  "director": "Nobody"
+}
+
+### BONUS: Update a movie
+PATCH http://localhost:3000/movies/1
+Content-Type: application/json
+
+{
+  "year": 2011
+}
+
+### Verify the update
+GET http://localhost:3000/movies/1
+
+### BONUS: Delete a movie
+DELETE http://localhost:3000/movies/1
+
+### Verify the delete (should be 404)
+GET http://localhost:3000/movies/1
