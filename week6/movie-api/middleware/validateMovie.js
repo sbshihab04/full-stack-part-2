@@ -1,28 +1,8 @@
-// middleware/validateMovie.js – runs a Joi schema on req.body.
-// validateMovie(schema) RETURNS a middleware function, so the same file
-// works for POST/PUT (movieCreateSchema) and PATCH (movieUpdateSchema).
+// middleware/validateMovie.js – Joi validation for Movie bodies.
+// Week 6: the general code moved to validateBody.js so that the auth
+// routes can use the same validation; Movie errors keep their old message.
+import validateBody from "./validateBody.js";
+
 export default function validateMovie(schema) {
-  return (req, res, next) => {
-    // Express 5: req.body is undefined when no JSON body was sent
-    const { error, value } = schema.validate(req.body ?? {}, {
-      abortEarly: false, // collect ALL errors, not only the first one
-      errors: { wrap: { label: false } }, // title is required (no quotes)
-    });
-
-    if (error) {
-      return res.status(400).json({
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Movie data is invalid",
-          details: error.details.map((detail) => ({
-            field: detail.path.join(".") || "body",
-            message: detail.message,
-          })),
-        },
-      });
-    }
-
-    req.body = value; // validated + normalized (e.g. trimmed) data
-    next(); // the Controller runs only for valid data
-  };
+  return validateBody(schema, "Movie data is invalid");
 }

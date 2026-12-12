@@ -4,6 +4,7 @@ import express from "express";
 import morgan from "morgan";
 import { checkDatabase } from "./config/db.js";
 import movieRouter from "./routes/movies.js";
+import authRouter from "./routes/auth.js";
 import notFoundHandler from "./middleware/notFoundHandler.js";
 import errorHandler from "./middleware/errorHandler.js";
 
@@ -20,7 +21,8 @@ app.get("/health/database", async (req, res) => {
   res.json({ status: "ok", databaseTime });
 });
 
-// 3. Resource Routers (registered once)
+// 3. Routers (registered once)
+app.use("/auth", authRouter); // register, login, me
 app.use("/movies", movieRouter);
 
 // 4. These must come after all valid routes
