@@ -1,68 +1,65 @@
-# Movie API (Week 5, modular Express + PostgreSQL + Joi)
+# Movie API (Week 6: authentication and authorization)
 
-The Week 4 Express + PostgreSQL Movie API, refactored into modules (ES Modules,
-`"type": "module"`) with Joi request validation. The public API is the same as
-in Week 4: same URLs, status codes and JSON. Only the inside changed.
+The Week 5 modular Express + PostgreSQL + Joi Movie API (ES Modules), extended with
+users, bcrypt password hashing, JWT login, an `authenticate` middleware and a
+role-based `authorize` middleware. Same project, not a separate auth app.
 
 ```
-Client
-   ↓
-Movie Router          routes/movies.js
-   ↓
-validateMovieId       middleware/validateMovieId.js   (routes with :id)
-   ↓
-validateMovie(schema) middleware/validateMovie.js     (POST, PUT, PATCH)
-   ↓
-Movie Controller      controllers/movieController.js
-   ↓
-Movie Model           models/movieModel.js
-   ↓
-PostgreSQL            config/db.js (Pool)
+Register → bcrypt → PostgreSQL → Login → JWT → authenticate → authorize → validation → Controller
 ```
 
-## Project structure
+## Access rules
+
+| Operation | Access | Middleware chain |
+|-----------|--------|------------------|
+| `GET /movies`, `GET /movies/:id` | Public | (validateMovieId) → Controller |
+| `POST /movies` | Logged-in user | authenticate → validateMovie → Controller |
+| `PUT /movies/:id`, `PATCH /movies/:id` | Logged-in user | authenticate → validateMovieId → validateMovie → Controller |
+| `DELETE /movies/:id` | Admin only | authenticate → authorize("admin") → validateMovieId → Controller |
+| `POST /auth/register` | Public | validateBody(registerSchema) → register |
+| `POST /auth/login` | Public | validateBody(loginSchema) → login |
+| `GET /auth/me` | Logged-in user | authenticate → me |
+
+| Status | Meaning in this API |
+|--------|---------------------|
+| 401 Unauthorized | No token, not a Bearer token, wrong signature, or expired (`AUTHENTICATION_REQUIRED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`), or wrong email/password at login (`INVALID_CREDENTIALS`) |
+| 403 Forbidden | Token is valid, but the role is not allowed (`FORBIDDEN`, e.g. a `user` tries DELETE) |
+| 409 Conflict | Register with an email that already exists (`EMAIL_ALREADY_EXISTS`) |
+
+## New files in Week 6
 
 | File | Responsibility |
 |------|----------------|
-| `app.js` | App setup only: global middleware, health check, registers the Router once, fallback handlers, `listen` |
-| `config/db.js` | Loads `.env`, creates the PostgreSQL `Pool`, `checkDatabase()` for the health check |
-| `routes/movies.js` | API map: method + path → middleware → Controller |
-| `controllers/movieController.js` | HTTP: reads the request, calls the Model, status codes, JSON, `Location` header, 404 |
-| `models/movieModel.js` | All Movie SQL (parameterized), returns plain JavaScript data. No `req`/`res` |
-| `middleware/validateMovieId.js` | `:id` must be a positive integer → `res.locals.movieId`, else 400 |
-| `middleware/validateMovie.js` | Runs a Joi schema on `req.body`, all errors → 400, normalized value → `req.body` |
-| `middleware/notFoundHandler.js` | Unknown route → 404 JSON |
-| `middleware/errorHandler.js` | Central error handler: bad JSON 400, database down 503, other 500 |
-| `validation/movieValidation.js` | Joi schemas: `movieCreateSchema` (POST/PUT), `movieUpdateSchema` (PATCH) |
-| `database.sql` | Drops, creates and seeds the `movies` table (title/director `VARCHAR(255)`) |
-| `requests.http` | 22 REST Client tests (regression + Joi negative tests) |
-| `test-evidence.txt` | Output of the full test run against PostgreSQL |
+| `users.sql` | Creates the `users` table (unique email, `password_hash`, role `user`/`admin`, default `user`) |
+| `make-admin.sql` | Changes `admin@example.com` to role `admin` for testing |
+| `config/auth.js` | Reads `JWT_SECRET` and `JWT_EXPIRES_IN` from `.env`; server stops if the secret is missing |
+| `models/userModel.js` | User SQL: `findByEmail`, `findById`, `create` (parameterized, hash never returned to clients) |
+| `controllers/authController.js` | `register` (bcrypt.hash), `login` (bcrypt.compare + jwt.sign), `me` |
+| `routes/auth.js` | `/auth/register`, `/auth/login`, `/auth/me` |
+| `middleware/authenticate.js` | Reads `Authorization: Bearer <token>`, `jwt.verify`, sets `req.user`, else 401 |
+| `middleware/authorize.js` | `authorize("admin")`: role in `req.user` must be allowed, else 403 |
+| `middleware/validateBody.js` | Shared Joi middleware (Movie and auth bodies) |
+| `validation/authValidation.js` | Joi: valid email (trimmed, lower case), password 8–72 characters, no extra fields (no `role`) |
 
-## Validation rules (Joi)
-
-| Field | POST / PUT | PATCH |
-|-------|-----------|-------|
-| `title` | required string, trimmed, 1–255 characters | optional, same rules |
-| `director` | required string, trimmed, 1–255 characters | optional, same rules |
-| `year` | required integer, 1888 – current year + 5 | optional, same rules |
-| unknown fields | rejected | rejected, and `{}` is rejected (at least 1 field) |
+The JWT payload is `{ id, email, role }` plus `iat`/`exp`. It never contains the password,
+the hash or the secret, because a JWT is only signed, not encrypted.
 
 ## Setup
 
-1. In pgAdmin, open the `backend_course` database and run `database.sql` in the Query Tool.
-2. Copy `.env` from Week 4 (or copy `.env.example` to `.env` and put your own password there).
-   `.env` is in `.gitignore`, never commit it.
-3. Install and run:
-
-```powershell
-npm install
-npm start
-```
-
-API: http://localhost:3001 · Health check: http://localhost:3001/health/database
+1. In pgAdmin (database `backend_course`) run `users.sql` once. (`database.sql` still resets only `movies`.)
+2. Copy `.env` from Week 5 and add two lines (see `.env.example`):
+   ```
+   JWT_SECRET=a-long-random-development-secret
+   JWT_EXPIRES_IN=1h
+   ```
+   `.env` is in `.gitignore`, never commit it. Restart the server after changing it.
+3. `npm install` and `npm start` → http://localhost:3001
+4. In `requests.http` run tests 1–4 (register), then run `make-admin.sql` in pgAdmin,
+   then the rest. Logins 5 and 6 are named requests (`# @name userLogin`, `# @name adminLogin`),
+   so `{{userToken}}` and `{{adminToken}}` are filled in automatically.
 
 ## Git checkpoints
 
-1. `Working backend before modularization` – Week 4 code copied and tested
-2. `Modularize Movie API` – Router, Controller, Model, middleware, ES Modules
-3. `Add Joi validation` – Joi schemas + `validateMovie` middleware, old body checks removed
+1. `Week 6: start from working Week 5 backend`
+2. `Add users, registration and login with bcrypt and JWT`
+3. `Protect movie routes with authenticate and authorize`

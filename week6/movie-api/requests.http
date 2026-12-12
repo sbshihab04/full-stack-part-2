@@ -1,85 +1,180 @@
-# Week 5 Movie API tests (VS Code REST Client)
-# Request pipeline: Router -> validateMovieId -> validateMovie(Joi) -> Controller -> Model -> PostgreSQL
+# Week 6 Movie API tests: authentication + authorization (VS Code REST Client)
+# Pipeline: Request -> authenticate -> authorize -> validation -> Controller -> Model -> PostgreSQL
+#
+# Access rules:  GET public | POST, PUT, PATCH logged-in user | DELETE admin only
 #
 # Before running from top to bottom:
-#   1. run database.sql in pgAdmin (resets the table to 3 movies, ids 1-3)
-#   2. start the server with "npm start"
-# The new movie from test 6 then gets id 4.
+#   1. run database.sql in pgAdmin (resets movies to ids 1-3)
+#   2. run users.sql in pgAdmin ONCE (creates the users table)
+#   3. npm start
+# Test users (only for local testing, not real passwords):
+#   joe@example.com   / mySecret123     -> role user
+#   admin@example.com / adminSecret123  -> role admin after make-admin.sql (step 4)
 
 @baseUrl = http://localhost:3001
 
-########## 1. REGRESSION: the old API still works ##########
+########## 1. REGISTER ##########
 
-### 1. Database health -> 200
-GET {{baseUrl}}/health/database
+### 1. Register a new user -> 201, user WITHOUT password / password_hash, role "user"
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
 
-### 2. GET all Movies -> 200, array of 3 movies
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### 2. Register the same user again -> 409 EMAIL_ALREADY_EXISTS
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### 3. Register the future admin -> 201 (role is still "user")
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "adminSecret123"
+}
+
+### 4. Invalid registration (Joi) -> 400: bad email, short password, "role" not allowed
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "password": "123",
+  "role": "admin"
+}
+
+# ---> NOW run make-admin.sql in pgAdmin (admin@example.com -> role admin),
+#      then check the users table: password_hash starts with $2b$10$
+
+########## 2. LOGIN ##########
+
+### 5. Login as user, correct password -> 200 { "token": "eyJ..." }
+# @name userLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "mySecret123"
+}
+
+### 6. Login as admin (after make-admin.sql) -> 200 { "token": "eyJ..." }
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "adminSecret123"
+}
+
+### Read the tokens from the two login responses
+@userToken = {{userLogin.response.body.$.token}}
+@adminToken = {{adminLogin.response.body.$.token}}
+
+### 7. Login with incorrect password -> 401 INVALID_CREDENTIALS
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "joe@example.com",
+  "password": "wrongPassword"
+}
+
+### 8. Login with unknown user -> 401 INVALID_CREDENTIALS (same answer as test 7)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "mySecret123"
+}
+
+### 9. GET /auth/me with user token -> 200 { id, email, role: "user", createdAt }
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{userToken}}
+
+########## 3. PUBLIC ROUTES (no token) ##########
+
+### 10. GET all Movies without token -> 200
 GET {{baseUrl}}/movies
 
-### 3. GET existing Movie -> 200, Inception
+### 11. GET one Movie without token -> 200
 GET {{baseUrl}}/movies/1
 
-### 4. GET missing Movie -> 404 MOVIE_NOT_FOUND
-GET {{baseUrl}}/movies/999
+########## 4. AUTHENTICATED ROUTES (any logged-in user) ##########
 
-### 5. Invalid Movie ID -> 400 INVALID_ID (validateMovieId stops it, Controller never runs)
-GET {{baseUrl}}/movies/abc
-
-########## 2. POST + Joi (movieCreateSchema) ##########
-
-### 6. Valid POST -> 201 + Location: /movies/4, spaces in the title are trimmed by Joi
+### 12. POST without token -> 401 AUTHENTICATION_REQUIRED
 POST {{baseUrl}}/movies
 Content-Type: application/json
 
 {
-  "title": "  Arrival  ",
+  "title": "Arrival",
   "director": "Denis Villeneuve",
   "year": 2016
 }
 
-### 7. Missing required POST field (director) -> 400 "director is required"
+### 13. POST with a fake token -> 401 INVALID_TOKEN
 POST {{baseUrl}}/movies
+Authorization: Bearer this.is.not-a-real-token
 Content-Type: application/json
 
 {
-  "title": "Dune",
-  "year": 2021
-}
-
-### 8. Wrong data type (year is a string) -> 400 "year must be a number"
-POST {{baseUrl}}/movies
-Content-Type: application/json
-
-{
-  "title": "Dune",
+  "title": "Arrival",
   "director": "Denis Villeneuve",
-  "year": "2021"
+  "year": 2016
 }
 
-### 9. Unknown property -> 400 "rating is not allowed"
+### 14. POST with user token -> 201 + Location: /movies/4
 POST {{baseUrl}}/movies
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
-  "title": "Dune",
+  "title": "Arrival",
   "director": "Denis Villeneuve",
-  "year": 2021,
-  "rating": 10
+  "year": 2016
 }
 
-### 10. Several errors at once -> 400 with 3 details (abortEarly: false)
+### 15. POST with user token but invalid body -> 400 (authenticate passed, Joi stops it)
 POST {{baseUrl}}/movies
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
   "title": "",
-  "year": 1800
+  "year": "2016"
 }
 
-########## 3. PUT (movieCreateSchema) ##########
+### 16. PATCH without token -> 401
+PATCH {{baseUrl}}/movies/4
+Content-Type: application/json
 
-### 11. Complete PUT -> 200, all fields replaced
+{
+  "year": 2017
+}
+
+### 17. PATCH with user token -> 200
+PATCH {{baseUrl}}/movies/4
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "year": 2017
+}
+
+### 18. PUT with user token -> 200
 PUT {{baseUrl}}/movies/2
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -88,72 +183,22 @@ Content-Type: application/json
   "year": 2003
 }
 
-### 12. Incomplete PUT (director missing) -> 400
-PUT {{baseUrl}}/movies/2
-Content-Type: application/json
+########## 5. ADMIN-ONLY ROUTE (DELETE) ##########
 
-{
-  "title": "The Matrix",
-  "year": 1999
-}
+### 19. DELETE without token -> 401
+DELETE {{baseUrl}}/movies/4
 
-### 13. PUT a missing Movie -> 404
-PUT {{baseUrl}}/movies/999
-Content-Type: application/json
+### 20. DELETE with user token -> 403 FORBIDDEN (logged in, but role is "user")
+DELETE {{baseUrl}}/movies/4
+Authorization: Bearer {{userToken}}
 
-{
-  "title": "Nobody",
-  "director": "Nobody",
-  "year": 2000
-}
+### 21. DELETE with admin token -> 204 No Content
+DELETE {{baseUrl}}/movies/4
+Authorization: Bearer {{adminToken}}
 
-########## 4. PATCH (movieUpdateSchema) ##########
+### 22. GET the deleted Movie -> 404 MOVIE_NOT_FOUND
+GET {{baseUrl}}/movies/4
 
-### 14. Valid PATCH with one field -> 200, only year changes
-PATCH {{baseUrl}}/movies/1
-Content-Type: application/json
-
-{
-  "year": 2011
-}
-
-### 15. Empty PATCH -> 400 "value must have at least 1 key"
-PATCH {{baseUrl}}/movies/1
-Content-Type: application/json
-
-{}
-
-### 16. PATCH with an unknown property -> 400 "rating is not allowed"
-PATCH {{baseUrl}}/movies/1
-Content-Type: application/json
-
-{
-  "rating": 10
-}
-
-### 17. PATCH with only spaces -> 400 (trimmed to empty)
-PATCH {{baseUrl}}/movies/1
-Content-Type: application/json
-
-{
-  "director": "   "
-}
-
-########## 5. DELETE ##########
-
-### 18. DELETE existing -> 204 No Content
-DELETE {{baseUrl}}/movies/3
-
-### 19. Repeat DELETE -> 404
-DELETE {{baseUrl}}/movies/3
-
-########## 6. Filters and fallback (still work after the refactor) ##########
-
-### 20. Filter + sort -> 200
-GET {{baseUrl}}/movies?minYear=2010&sortBy=title
-
-### 21. Invalid sort column -> 400
-GET {{baseUrl}}/movies?sortBy=rating
-
-### 22. Unknown route -> 404 ROUTE_NOT_FOUND (notFoundHandler)
-GET {{baseUrl}}/actors
+### 23. GET /auth/me with admin token -> 200, role "admin"
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{adminToken}}
