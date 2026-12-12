@@ -8,14 +8,14 @@
 
 ## 1. Setup
 
-- **Python:** Python 3 on Windows, used from the VS Code terminal (PowerShell).
+- **Python:** Python 3.14.2 on Windows (`python --version`), used from the VS Code terminal (PowerShell).
 - **Project folder:** `week3/fastapi-movies`
 - **Virtual environment:** created with `python -m venv .venv` and activated with `.venv\Scripts\Activate.ps1`. After activation `(.venv)` appears at the start of the terminal line. My PowerShell execution policy was already `RemoteSigned` from earlier weeks, so the activation script was allowed to run.
 - **Packages:** `python -m pip install fastapi "uvicorn[standard]"`, also saved in `requirements.txt`. The `.venv` folder is in `.gitignore`, so it is not pushed to GitHub. Anyone can recreate it with `pip install -r requirements.txt`.
 - **Run:** `uvicorn main:app --reload`. `main` is the file `main.py`, `app` is the FastAPI object inside it, and `--reload` restarts the server when I save the file (like nodemon).
 - The API runs at http://127.0.0.1:8000 and Swagger UI at http://127.0.0.1:8000/docs.
 
-![Terminal: (.venv) active, Python version and Uvicorn running](fastapi-movies/screenshots/01-setup-terminal.png)
+![Terminal: (.venv) active, packages installed from requirements.txt and Uvicorn running](fastapi-movies/screenshots/01-setup-terminal.png)
 
 ### Use of AI
 
@@ -169,7 +169,7 @@ All endpoints were listed in Swagger UI automatically, together with the Pydanti
 
 ![Swagger UI overview](fastapi-movies/screenshots/02-swagger-overview.png)
 
-Missing resource:
+Missing resource. Swagger marks the 404 as "Undocumented" because I raise it with `HTTPException` inside the function, so FastAPI cannot see it from the type hints. Only 200 and 422 are documented automatically:
 
 ![GET /movies/999 404 Not Found](fastapi-movies/screenshots/03-get-999-404.png)
 
